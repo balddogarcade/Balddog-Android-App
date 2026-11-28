@@ -18,7 +18,7 @@
 -keepclassmembers class dog.bald.arcade.data.**$Companion {
     kotlinx.serialization.KSerializer serializer();
 }
--keepclassmembers class * {
+-keepclassmembers class dog.bald.arcade.** {
     @kotlinx.serialization.Serializable <fields>;
     @kotlinx.serialization.SerialName <fields>;
 }

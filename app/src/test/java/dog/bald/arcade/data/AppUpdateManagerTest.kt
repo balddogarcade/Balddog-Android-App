@@ -70,4 +70,23 @@ class AppUpdateManagerTest {
         assertFalse(tmpFile.exists())
         assertTrue(newerApk.exists())
     }
+
+    @Test
+    fun `signingDigestsMatch and isVersionCodeAllowed enforce integrity and anti-downgrade`() {
+        assertTrue(AppUpdateManager.signingDigestsMatch(setOf("abc"), setOf("def", "abc")))
+        assertFalse(AppUpdateManager.signingDigestsMatch(setOf("abc"), setOf("def")))
+        assertFalse(AppUpdateManager.signingDigestsMatch(emptySet(), setOf("abc")))
+
+        assertTrue(AppUpdateManager.isVersionCodeAllowed(10L, 9L))
+        assertTrue(AppUpdateManager.isVersionCodeAllowed(10L, 10L))
+        assertFalse(AppUpdateManager.isVersionCodeAllowed(8L, 10L))
+    }
+
+    @Test
+    fun `toUserMessage redacts x-apikey and oauth tokens`() {
+        val err = IllegalStateException("fail x-apikey=secret123 access_token=tok_xyz")
+        val msg = err.toUserMessage()
+        assertFalse(msg.contains("secret123"))
+        assertFalse(msg.contains("tok_xyz"))
+    }
 }

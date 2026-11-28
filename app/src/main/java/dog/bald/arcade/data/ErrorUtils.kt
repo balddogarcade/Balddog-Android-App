@@ -5,7 +5,7 @@ import io.github.jan.supabase.exceptions.RestException
 private val URL_HEADERS_BLOCK_REGEX = Regex("""(?is)\r?\n\s*(?:URL|Headers)\s*:.*$""")
 private val SENSITIVE_TOKEN_REGEX =
     Regex(
-        """(?i)(Bearer\s+[A-Za-z0-9\-._~+/]+=*|apikey\s*[:=]\s*\[?[^\]\s,]+]?|Authorization\s*[:=]\s*\[?[^\]]+]?)""",
+        """(?i)(Bearer\s+[A-Za-z0-9\-._~+/]+=*|(?:x-)?apikey\s*[:=]\s*\[?[^\]\s,&]+]?|Authorization\s*[:=]\s*\[?[^\]]+]?|(?:access_token|refresh_token)=[^&\s]+)""",
     )
 
 /**

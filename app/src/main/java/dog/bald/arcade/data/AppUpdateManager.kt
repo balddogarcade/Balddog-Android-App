@@ -2,6 +2,8 @@ package dog.bald.arcade.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -258,6 +260,13 @@ class AppUpdateManager(
             _state.value = AppUpdateState.Error("El archivo APK ya no existe en caché")
             return false
         }
+        val integrityError = verifyApkPackageIntegrity(activityContext, apkFile)
+        if (integrityError != null) {
+            apkFile.delete()
+            CrashlyticsHelper.log("AppUpdateManager: APK integrity rejected - $integrityError")
+            _state.value = AppUpdateState.Error(integrityError)
+            return false
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activityContext.packageManager.canRequestPackageInstalls()) {
             val permIntent =
                 Intent(
@@ -369,6 +378,72 @@ class AppUpdateManager(
                     file.delete()
                 }
             }
+        }
+
+        internal fun signingDigestsMatch(
+            installedDigests: Set<String>,
+            candidateDigests: Set<String>,
+        ): Boolean = installedDigests.isNotEmpty() && candidateDigests.isNotEmpty() && installedDigests.any { it in candidateDigests }
+
+        internal fun isVersionCodeAllowed(
+            candidateVersionCode: Long,
+            installedVersionCode: Long,
+        ): Boolean = candidateVersionCode >= installedVersionCode
+
+        internal fun verifyApkPackageIntegrity(
+            context: Context,
+            apkFile: File,
+        ): String? {
+            val pm = context.packageManager
+            val flags =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION")
+                    PackageManager.GET_SIGNATURES
+                }
+            val archiveInfo =
+                pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+                    ?: return "El APK descargado no es un paquete Android válido"
+            if (archiveInfo.packageName != context.packageName) {
+                return "El paquete del APK (${archiveInfo.packageName}) no coincide con la aplicación"
+            }
+            val candidateCode =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    archiveInfo.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    archiveInfo.versionCode.toLong()
+                }
+            if (!isVersionCodeAllowed(candidateCode, BuildConfig.VERSION_CODE.toLong())) {
+                return "El APK descargado es una versión anterior (anti-downgrade)"
+            }
+            val installedInfo =
+                runCatching { pm.getPackageInfo(context.packageName, flags) }.getOrNull()
+                    ?: return "No se pudo verificar el certificado de la aplicación instalada"
+            val installedDigests = extractSigningDigests(installedInfo)
+            val candidateDigests = extractSigningDigests(archiveInfo)
+            if (!signingDigestsMatch(installedDigests, candidateDigests)) {
+                return "La firma del APK descargado no coincide con la aplicación instalada"
+            }
+            return null
+        }
+
+        private fun extractSigningDigests(pkgInfo: PackageInfo): Set<String> {
+            val signatures =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val info = pkgInfo.signingInfo ?: return emptySet()
+                    if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+                } else {
+                    @Suppress("DEPRECATION")
+                    pkgInfo.signatures
+                } ?: return emptySet()
+            val md = MessageDigest.getInstance("SHA-256")
+            return signatures
+                .map { sig ->
+                    md.reset()
+                    md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+                }.toSet()
         }
     }
 }
