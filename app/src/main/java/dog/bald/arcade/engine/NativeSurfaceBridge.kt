@@ -19,4 +19,9 @@ object NativeSurfaceBridge {
     )
 
     external fun detachSurface()
+
+    external fun setInputNative(
+        port: Int,
+        mask: Int,
+    )
 }

@@ -600,6 +600,33 @@ impl LibretroCore {
         .flatten()
     }
 
+    pub fn with_last_frame<R>(&self, f: impl FnOnce(u32, u32, u32, &[u8]) -> R) -> Option<R> {
+        with_ctx(|ctx| {
+            let expected = (ctx.frame_width as usize)
+                .saturating_mul(ctx.frame_height as usize)
+                .saturating_mul(4);
+            if ctx.frame_width > 0 && ctx.frame_height > 0 && ctx.frame_rgba.len() >= expected {
+                Some(f(
+                    ctx.frame_width,
+                    ctx.frame_height,
+                    ctx.rotation % 4,
+                    &ctx.frame_rgba[..expected],
+                ))
+            } else {
+                None
+            }
+        })
+        .flatten()
+    }
+
+    pub fn invalidate_frame(&self) {
+        with_ctx(|ctx| {
+            ctx.frame_dirty = false;
+            ctx.frame_width = 0;
+            ctx.frame_height = 0;
+        });
+    }
+
     pub fn take_audio_samples<R>(&self, f: impl FnOnce(&[i16]) -> R) -> Option<R> {
         with_ctx(|ctx| {
             if !ctx.audio_scratch.is_empty() {

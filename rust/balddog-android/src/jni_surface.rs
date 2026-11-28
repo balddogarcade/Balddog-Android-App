@@ -109,3 +109,18 @@ pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_detachSur
         }
     }
 }
+
+#[no_mangle]
+pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_setInputNative(
+    _env: JNIEnv,
+    _class: JClass,
+    port: jint,
+    mask: jint,
+) {
+    if port < 0 || port >= 4 {
+        return;
+    }
+    if let Some(ctrl) = clone_session_control() {
+        ctrl.set_input(port as usize, (mask & 0xFFFF) as u16);
+    }
+}

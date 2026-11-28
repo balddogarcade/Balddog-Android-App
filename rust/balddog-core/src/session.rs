@@ -345,6 +345,10 @@ impl SessionControl {
             .send(SessionCommand::ResizeSurface { width, height });
     }
 
+    pub fn set_input(&self, port: usize, mask: u16) {
+        let _ = self.cmd_tx.send(SessionCommand::SetInput { port, mask });
+    }
+
     pub fn detach_surface_sync(&self) {
         EmulationSession::detach_surface_sync_on(&self.cmd_tx);
     }
@@ -409,40 +413,6 @@ fn apply_leaderboard_frame(
                     .pending_submit_score
                     .fetch_max(score_to_submit, Ordering::Release);
             }
-        }
-    }
-}
-
-#[derive(Default)]
-struct LastFrameBuffer {
-    width: u32,
-    height: u32,
-    rotation: u32,
-    rgba: Vec<u8>,
-    valid: bool,
-}
-
-impl LastFrameBuffer {
-    fn update(&mut self, width: u32, height: u32, rotation: u32, src: &[u8]) {
-        if self.rgba.len() != src.len() {
-            self.rgba.resize(src.len(), 0);
-        }
-        self.rgba.copy_from_slice(src);
-        self.width = width;
-        self.height = height;
-        self.rotation = rotation % 4;
-        self.valid = true;
-    }
-
-    fn invalidate(&mut self) {
-        self.valid = false;
-    }
-
-    fn as_frame(&self) -> Option<(u32, u32, u32, &[u8])> {
-        if self.valid && self.width > 0 && self.height > 0 && !self.rgba.is_empty() {
-            Some((self.width, self.height, self.rotation, &self.rgba))
-        } else {
-            None
         }
     }
 }
@@ -690,7 +660,6 @@ impl EmulationSession {
                     None
                 };
                 let mut replay_speed: u8 = 1;
-                let mut last_frame_rgba = LastFrameBuffer::default();
                 let _ = init_tx.send(Ok(()));
 
                 let target_fps = if av_info.timing.fps > 10.0 {
@@ -779,7 +748,7 @@ impl EmulationSession {
                                                     lb.reset();
                                                 }
                                                 reset_replay_stats(&stats_clone, &mut coin_tracker);
-                                                last_frame_rgba.invalidate();
+                                                core.invalidate_frame();
                                             } else {
                                                 running_clone.store(false, Ordering::Release);
                                                 break;
@@ -816,7 +785,7 @@ impl EmulationSession {
                                                     lb.reset();
                                                 }
                                                 reset_replay_stats(&stats_clone, &mut coin_tracker);
-                                                last_frame_rgba.invalidate();
+                                                core.invalidate_frame();
                                             }
                                         }
                                     } else if target < curr {
@@ -833,7 +802,7 @@ impl EmulationSession {
                                                     lb.reset();
                                                 }
                                                 reset_replay_stats(&stats_clone, &mut coin_tracker);
-                                                last_frame_rgba.invalidate();
+                                                core.invalidate_frame();
                                             }
                                         }
                                     }
@@ -863,7 +832,6 @@ impl EmulationSession {
                                     stats_clone.replay_finished.store(finished, Ordering::Release);
                                     let rot = core.rotation();
                                     core.take_video_frame(|w, h, rgba| {
-                                        last_frame_rgba.update(w, h, rot, rgba);
                                         renderer.render_frame(w, h, rgba, rot);
                                     });
                                 }
@@ -891,12 +859,11 @@ impl EmulationSession {
                                 let _ = ack.send(res);
                             }
                             SessionCommand::CaptureScreenshot { path, ack } => {
-                                let res = match last_frame_rgba.as_frame() {
-                                    Some((w, h, rot, rgba)) => {
-                                        let (out_w, out_h, rotated) =
-                                            rotate_rgba(w, h, rgba, rot);
-                                        write_png_rgba(&path, out_w, out_h, &rotated)
-                                    }
+                                let res = match core.with_last_frame(|w, h, rot, rgba| {
+                                    let (out_w, out_h, rotated) = rotate_rgba(w, h, rgba, rot);
+                                    write_png_rgba(&path, out_w, out_h, &rotated)
+                                }) {
+                                    Some(write_res) => write_res,
                                     None => Err(CoreError::State("Aún no hay frame renderizado".into())),
                                 };
                                 let _ = ack.send(res);
@@ -1249,7 +1216,6 @@ impl EmulationSession {
                             first_frame_rendered = true;
                             record_log("INFO", &format!("Primer frame de emulación renderizado: {w}x{h}"));
                         }
-                        last_frame_rgba.update(w, h, rot, rgba);
                         renderer.render_frame(w, h, rgba, rot);
                     });
 
@@ -1904,28 +1870,6 @@ mod tests {
         assert_eq!(stats.best_session_score.load(Ordering::Acquire), 0);
         assert!(!tracker.has_player_started());
         assert_eq!(tracker.credits_used(), 1);
-    }
-
-    #[test]
-    fn last_frame_buffer_reuses_allocation_and_supports_restart_invalidate() {
-        let mut buf = super::LastFrameBuffer::default();
-        let frame1 = vec![1u8; 320 * 240 * 4];
-        buf.update(320, 240, 1, &frame1);
-        let ptr1 = buf.rgba.as_ptr();
-        let cap1 = buf.rgba.capacity();
-        assert_eq!(
-            buf.as_frame().map(|(w, h, rot, _)| (w, h, rot)),
-            Some((320, 240, 1))
-        );
-
-        let frame2 = vec![2u8; 320 * 240 * 4];
-        buf.update(320, 240, 1, &frame2);
-        assert_eq!(buf.rgba.as_ptr(), ptr1);
-        assert_eq!(buf.rgba.capacity(), cap1);
-
-        buf.invalidate();
-        assert!(buf.as_frame().is_none());
-        assert_eq!(buf.rgba.capacity(), cap1);
     }
 
     #[test]

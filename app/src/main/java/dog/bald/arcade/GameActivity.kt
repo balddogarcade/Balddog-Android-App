@@ -124,7 +124,6 @@ import uniffi.balddog_android.saveGameState
 import uniffi.balddog_android.seekReplay
 import uniffi.balddog_android.setAudioDucking
 import uniffi.balddog_android.setGamePaused
-import uniffi.balddog_android.setPlayerInput
 import uniffi.balddog_android.setReplaySpeed
 import uniffi.balddog_android.setVoiceControls
 import uniffi.balddog_android.startGameWithScore
@@ -1168,7 +1167,7 @@ class GameActivity : ComponentActivity() {
             } else {
                 physicalMasks[port]
             }
-        setPlayerInput(port.toUByte(), mask.toUShort())
+        NativeSurfaceBridge.setInputNative(port, mask)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
