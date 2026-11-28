@@ -53,4 +53,21 @@ class AppUpdateManagerTest {
         assertFalse(AppUpdateManager.verifyApkSha256(file, wrongSha))
         assertFalse(AppUpdateManager.verifyApkSha256(file, "short"))
     }
+
+    @Test
+    fun `cleanupStaleUpdateApks removes older or equal apks and tmp files while keeping newer`() {
+        val cacheRoot = tempFolder.newFolder("cache")
+        val updatesDir = java.io.File(cacheRoot, "updates").apply { mkdirs() }
+        val oldApk = java.io.File(updatesDir, "balddog-arcade-0.2.0.apk").apply { writeText("old") }
+        val equalApk = java.io.File(updatesDir, "balddog-arcade-0.3.0.apk").apply { writeText("eq") }
+        val tmpFile = java.io.File(updatesDir, "balddog-arcade-0.4.0.apk.tmp").apply { writeText("tmp") }
+        val newerApk = java.io.File(updatesDir, "balddog-arcade-0.4.0.apk").apply { writeText("new") }
+
+        AppUpdateManager.cleanupStaleUpdateApks(cacheRoot, installedVersionName = "0.3.0")
+
+        assertFalse(oldApk.exists())
+        assertFalse(equalApk.exists())
+        assertFalse(tmpFile.exists())
+        assertTrue(newerApk.exists())
+    }
 }

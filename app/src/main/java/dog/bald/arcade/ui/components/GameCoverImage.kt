@@ -89,58 +89,80 @@ internal object RemoteImageCache {
         context: Context,
         url: String,
     ): ImageBitmap? {
-        if (!url.startsWith("https://") && !url.startsWith("http://")) return null
+        if (!NetworkClientProvider.isHttpsUrl(url)) return null
         memoryCache.get(url)?.let { return it }
         val lock = inFlightLocks.computeIfAbsent(url) { Mutex() }
-        return lock.withLock {
-            memoryCache.get(url)?.let { return@withLock it }
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val cacheDir = File(context.cacheDir, "image_cache").apply { mkdirs() }
-                    val cacheFile = File(cacheDir, sha256(url))
-
-                    if (cacheFile.exists() && cacheFile.length() > 0L) {
-                        cacheFile.setLastModified(System.currentTimeMillis())
-                        decodeSampledFile(cacheFile)?.asImageBitmap()?.also { bmp ->
-                            memoryCache.put(url, bmp)
-                            return@runCatching bmp
-                        }
-                    }
-
-                    val req = Request.Builder().url(url).build()
-                    val bytes =
-                        httpClient.newCall(req).execute().use { resp ->
-                            if (!resp.isSuccessful) return@use null
-                            val body = resp.body ?: return@use null
-                            if (body.contentLength() > MAX_IMAGE_BYTES) return@use null
-                            val raw = body.bytes()
-                            if (raw.size > MAX_IMAGE_BYTES) return@use null
-                            raw
-                        } ?: return@runCatching null
-
-                    val bmp = decodeSampledBytes(bytes)?.asImageBitmap() ?: return@runCatching null
+        return try {
+            lock.withLock {
+                memoryCache.get(url)?.let { return@withLock it }
+                withContext(Dispatchers.IO) {
                     runCatching {
+                        val cacheDir = File(context.cacheDir, "image_cache").apply { mkdirs() }
+                        val cacheFile = File(cacheDir, sha256(url))
+
+                        if (cacheFile.exists() && cacheFile.length() > 0L) {
+                            cacheFile.setLastModified(System.currentTimeMillis())
+                            decodeSampledFile(cacheFile)?.asImageBitmap()?.also { bmp ->
+                                memoryCache.put(url, bmp)
+                                return@runCatching bmp
+                            }
+                        }
+
                         val tmp = File(cacheDir, "${cacheFile.name}.tmp")
-                        tmp.writeBytes(bytes)
+                        val req = Request.Builder().url(url).build()
+                        val downloadedOk =
+                            try {
+                                httpClient.newCall(req).execute().use { resp ->
+                                    if (!resp.isSuccessful) return@use false
+                                    val body = resp.body ?: return@use false
+                                    if (body.contentLength() > MAX_IMAGE_BYTES) return@use false
+                                    streamToFileBounded(body.byteStream(), tmp, MAX_IMAGE_BYTES)
+                                }
+                            } catch (t: Throwable) {
+                                tmp.delete()
+                                throw t
+                            }
+                        if (!downloadedOk) {
+                            tmp.delete()
+                            return@runCatching null
+                        }
                         if (!tmp.renameTo(cacheFile)) {
                             tmp.copyTo(cacheFile, overwrite = true)
                             tmp.delete()
                         }
                         trimDiskCacheIfNeeded(cacheDir)
-                    }
-                    memoryCache.put(url, bmp)
-                    bmp
-                }.getOrNull()
+                        decodeSampledFile(cacheFile)?.asImageBitmap()?.also { bmp ->
+                            memoryCache.put(url, bmp)
+                        }
+                    }.getOrNull()
+                }
             }
+        } finally {
+            inFlightLocks.remove(url, lock)
         }
     }
 
-    private fun decodeSampledBytes(bytes: ByteArray): android.graphics.Bitmap? {
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-        opts.inSampleSize = calculateInSampleSize(opts.outWidth, opts.outHeight)
-        opts.inJustDecodeBounds = false
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    internal fun streamToFileBounded(
+        input: java.io.InputStream,
+        dest: File,
+        maxBytes: Int,
+    ): Boolean {
+        val buf = ByteArray(16 * 1024)
+        var total = 0L
+        input.use { src ->
+            dest.outputStream().use { out ->
+                while (true) {
+                    val read = src.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > maxBytes) {
+                        return false
+                    }
+                    out.write(buf, 0, read)
+                }
+            }
+        }
+        return total > 0L
     }
 
     private fun decodeSampledFile(file: File): android.graphics.Bitmap? {

@@ -2,6 +2,8 @@ package dog.bald.arcade.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -19,8 +21,32 @@ internal interface ProfileCacheStore {
 private class SharedPrefsProfileCacheStore(
     context: Context,
 ) : ProfileCacheStore {
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+
+    private val prefs: SharedPreferences by lazy {
+        try {
+            createEncryptedPrefs(appContext)
+        } catch (_: Exception) {
+            appContext.deleteSharedPreferences(PREFS_NAME)
+            runCatching { createEncryptedPrefs(appContext) }
+                .getOrElse { appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+        }
+    }
+
+    private fun createEncryptedPrefs(ctx: Context): SharedPreferences {
+        val masterKey =
+            MasterKey
+                .Builder(ctx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+        return EncryptedSharedPreferences.create(
+            ctx,
+            PREFS_NAME,
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
 
     override fun read(userId: String): String? = prefs.getString(keyFor(userId), null)
 

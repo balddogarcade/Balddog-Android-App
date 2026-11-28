@@ -350,5 +350,25 @@ class AppUpdateManager(
             if (!normalized.matches(Regex("^[0-9a-f]{64}$"))) return false
             return computeFileSha256(file) == normalized
         }
+
+        fun cleanupStaleUpdateApks(
+            cacheDir: File,
+            installedVersionName: String = BuildConfig.VERSION_NAME,
+        ) {
+            val dir = File(cacheDir, "updates")
+            if (!dir.exists() || !dir.isDirectory) return
+            dir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                if (file.name.endsWith(".tmp")) {
+                    file.delete()
+                    return@forEach
+                }
+                val verMatch = Regex("""balddog-arcade-(.+)\.apk$""").matchEntire(file.name)
+                val apkVer = verMatch?.groupValues?.getOrNull(1)
+                if (apkVer == null || !isNewerVersion(apkVer, installedVersionName)) {
+                    file.delete()
+                }
+            }
+        }
     }
 }

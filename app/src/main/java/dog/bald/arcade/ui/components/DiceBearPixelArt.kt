@@ -1,6 +1,7 @@
 package dog.bald.arcade.ui.components
 
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
@@ -33,12 +34,14 @@ import java.io.StringReader
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 
+private const val MAX_DICEBEAR_MEMORY_ENTRIES = 128
+private const val MAX_DICEBEAR_BITMAP_ENTRIES = 128
+
 private val diceBearHttpClient by lazy { NetworkClientProvider.clientWithTimeouts(10, 15) }
-private val diceBearMemoryCache = ConcurrentHashMap<String, List<ResolvedLayer>>()
-private val diceBearBitmapCache = ConcurrentHashMap<String, ImageBitmap>()
+private val diceBearMemoryCache = LruCache<String, List<ResolvedLayer>>(MAX_DICEBEAR_MEMORY_ENTRIES)
+private val diceBearBitmapCache = LruCache<String, ImageBitmap>(MAX_DICEBEAR_BITMAP_ENTRIES)
 
 /**
  * DiceBear Pixel Art (11.x) avatar with local disk/memory cache and offline v9.4.2 fallback.
@@ -52,7 +55,7 @@ fun DiceBearPixelArtAvatar(
 ) {
     val context = LocalContext.current
     var bitmap by remember {
-        mutableStateOf(diceBearBitmapCache[seed])
+        mutableStateOf(diceBearBitmapCache.get(seed))
     }
     var fallbackLayers by remember {
         mutableStateOf<List<ResolvedLayer>>(emptyList())
@@ -64,7 +67,7 @@ fun DiceBearPixelArtAvatar(
             fallbackLayers = emptyList()
             return@LaunchedEffect
         }
-        diceBearBitmapCache[seed]?.let { cached ->
+        diceBearBitmapCache.get(seed)?.let { cached ->
             bitmap = cached
             return@LaunchedEffect
         }
@@ -72,7 +75,7 @@ fun DiceBearPixelArtAvatar(
             fetchOrLoadCachedDiceBearBitmap(context.cacheDir, seed)
         }
         if (remoteBitmap != null) {
-            diceBearBitmapCache[seed] = remoteBitmap
+            diceBearBitmapCache.put(seed, remoteBitmap)
             bitmap = remoteBitmap
         } else {
             bitmap = null
