@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.HeadsetOff
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,12 +46,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +78,7 @@ import dog.bald.arcade.diagnostics.CrashlyticsHelper
 import dog.bald.arcade.diagnostics.PerformanceHelper
 import dog.bald.arcade.engine.NativeSurfaceBridge
 import dog.bald.arcade.input.ControllerManager
+import dog.bald.arcade.input.RetroJoypad
 import dog.bald.arcade.input.TouchLayoutConfig
 import dog.bald.arcade.input.TouchLayoutPrefs
 import dog.bald.arcade.ui.game.ArcadeTouchOverlay
@@ -190,7 +194,9 @@ class GameActivity : ComponentActivity() {
     private var gameId: String = ""
     private var romSha256: String = ""
     private var scoreDef: String? = null
-    private var scoreHud by mutableStateOf(ScoreHudInfo(0u, 0u, 0u, false, 1u))
+    private var scoreHud by mutableStateOf(ScoreHudInfo(0u, 0u, 0u, false, 1u, 0u, 0u, false))
+    private var lastRejectedCoinSeq: Long = 0L
+    private var showExtraCoinConfirmDialog by mutableStateOf(false)
     private var rankingNoticeShown: Boolean = false
     private var lastSubmittedSessionScore: Long = 0L
     private var isReplayMode by mutableStateOf(false)
@@ -478,6 +484,11 @@ class GameActivity : ComponentActivity() {
                         if (!isNetplay && !isReplayMode && scoreDef != null) {
                             val hud = getScoreHudInfo()
                             scoreHud = hud
+                            val rejectedSeq = hud.rejectedCoinSeq.toLong()
+                            if (rejectedSeq > lastRejectedCoinSeq) {
+                                lastRejectedCoinSeq = rejectedSeq
+                                voiceNoticeMsg = "El juego aún está cargando, intenta al ver el título"
+                            }
                             pollAndSubmitScore(hud)
                         }
                         if (isReplayMode) {
@@ -486,7 +497,11 @@ class GameActivity : ComponentActivity() {
                                 scoreHud = getScoreHudInfo()
                             }
                         }
-                        delay(if (isReplayMode) 200 else 500)
+                        val fastPoll =
+                            isReplayMode ||
+                                scoreHud.coinVerifying ||
+                                (!isNetplay && scoreDef != null && scoreHud.coinsInserted.toInt() == 0)
+                        delay(if (fastPoll) 150 else 500)
                     }
                 }
 
@@ -609,6 +624,10 @@ class GameActivity : ComponentActivity() {
                                     touchMaskP1 = mask
                                     pushInputToEngine(0)
                                 },
+                                coinsInserted = scoreHud.coinsInserted.toInt(),
+                                coinVerifying = scoreHud.coinVerifying,
+                                isRankedSession = !isNetplay && !isReplayMode && scoreDef != null && scoreHud.rankingEligible,
+                                onRequestExtraCoin = { showExtraCoinConfirmDialog = true },
                             )
                         }
                         if (isReplayMode && !showMenu) {
@@ -1010,6 +1029,50 @@ class GameActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+
+                    val uiScope = rememberCoroutineScope()
+                    if (showExtraCoinConfirmDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showExtraCoinConfirmDialog = false },
+                            containerColor = CarbonSurface,
+                            titleContentColor = PureWhite,
+                            textContentColor = SilverGray,
+                            title = {
+                                Text(
+                                    text = "Insertar segunda ficha",
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            },
+                            text = {
+                                Text(
+                                    text = "Ya tienes 1 crédito cargado en esta partida. Insertar otra ficha desactivará el Ranking 1CC. ¿Deseas continuar?",
+                                    fontSize = 13.sp,
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        showExtraCoinConfirmDialog = false
+                                        uiScope.launch {
+                                            touchMaskP1 = touchMaskP1 or RetroJoypad.COIN
+                                            pushInputToEngine(0)
+                                            delay(100)
+                                            touchMaskP1 = touchMaskP1 and RetroJoypad.COIN.inv()
+                                            pushInputToEngine(0)
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = PureBlack),
+                                ) {
+                                    Text("Insertar ficha", fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showExtraCoinConfirmDialog = false }) {
+                                    Text("Cancelar", color = SilverGray)
+                                }
+                            },
+                        )
                     }
 
                     val endMsg = netplayEndReason

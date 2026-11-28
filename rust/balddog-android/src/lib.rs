@@ -113,6 +113,9 @@ pub struct ScoreHudInfo {
     pub pending_submit_score: u64,
     pub ranking_eligible: bool,
     pub credits_used: u8,
+    pub coins_inserted: u8,
+    pub rejected_coin_seq: u32,
+    pub coin_verifying: bool,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -493,6 +496,9 @@ pub fn get_score_hud_info() -> ScoreHudInfo {
             pending_submit_score: st.pending_submit_score,
             ranking_eligible: st.ranking_eligible,
             credits_used: st.credits_used,
+            coins_inserted: st.coins_inserted,
+            rejected_coin_seq: st.rejected_coin_seq,
+            coin_verifying: st.coin_verifying,
         }
     })
     .unwrap_or(ScoreHudInfo {
@@ -501,6 +507,9 @@ pub fn get_score_hud_info() -> ScoreHudInfo {
         pending_submit_score: 0,
         ranking_eligible: false,
         credits_used: 1,
+        coins_inserted: 0,
+        rejected_coin_seq: 0,
+        coin_verifying: false,
     })
 }
 

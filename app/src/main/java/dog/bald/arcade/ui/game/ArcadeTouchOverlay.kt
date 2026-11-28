@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -20,11 +21,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,11 +37,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -64,6 +69,10 @@ fun ArcadeTouchOverlay(
     onConfigChange: (TouchLayoutConfig) -> Unit,
     onMaskChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    coinsInserted: Int = 0,
+    coinVerifying: Boolean = false,
+    isRankedSession: Boolean = false,
+    onRequestExtraCoin: (() -> Unit)? = null,
 ) {
     var dpadMask by remember { mutableIntStateOf(0) }
     var clusterMask by remember { mutableIntStateOf(0) }
@@ -110,11 +119,20 @@ fun ArcadeTouchOverlay(
             modifier = Modifier.align(Alignment.TopStart),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val coinLabel =
+                when {
+                    coinVerifying -> "VERIFICANDO..."
+                    isRankedSession && coinsInserted >= 1 -> "FICHA · 1CC"
+                    else -> "FICHA"
+                }
+            val needsExtraCoinConfirm = isRankedSession && coinsInserted >= 1 && onRequestExtraCoin != null
             ArcadePillButton(
-                label = "FICHA",
+                label = coinLabel,
                 icon = Icons.Filled.MonetizationOn,
-                accent = PureWhite,
+                accent = if (coinVerifying) SilverGray else PureWhite,
                 editMode = editMode,
+                enabled = !coinVerifying,
+                onClickOverride = if (needsExtraCoinConfirm) onRequestExtraCoin else null,
                 onPressChanged = { updatePill(RetroJoypad.COIN, it) },
             )
             ArcadePillButton(
@@ -457,30 +475,79 @@ private fun ArcadePillButton(
     icon: ImageVector,
     accent: Color,
     editMode: Boolean,
+    enabled: Boolean = true,
+    onClickOverride: (() -> Unit)? = null,
     onPressChanged: (Boolean) -> Unit,
 ) {
     var pressed by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val currentOnPressChanged by rememberUpdatedState(onPressChanged)
+    val currentOnClickOverride by rememberUpdatedState(onClickOverride)
+
+    DisposableEffect(enabled, editMode) {
+        if ((!enabled || editMode) && pressed) {
+            pressed = false
+            currentOnPressChanged(false)
+        }
+        onDispose {
+            if (pressed) {
+                pressed = false
+                currentOnPressChanged(false)
+            }
+        }
+    }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
+                .defaultMinSize(minHeight = 40.dp)
                 .background(
                     color = if (pressed) accent else ObsidianBlack.copy(alpha = 0.82f),
                     shape = RoundedCornerShape(16.dp),
-                ).border(1.5.dp, accent, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 7.dp)
-                .then(
-                    if (!editMode) {
-                        Modifier.pointerInput(label) {
+                ).border(
+                    1.5.dp,
+                    if (enabled) accent else accent.copy(alpha = 0.45f),
+                    RoundedCornerShape(16.dp),
+                ).then(
+                    if (!editMode && enabled) {
+                        Modifier.pointerInput(onClickOverride != null) {
                             awaitPointerEventScope {
+                                var activePointer: PointerId? = null
                                 while (true) {
                                     val event = awaitPointerEvent()
-                                    val anyDown = event.changes.any { it.pressed }
-                                    event.changes.forEach { it.consume() }
-                                    if (pressed != anyDown) {
-                                        pressed = anyDown
-                                        onPressChanged(anyDown)
+                                    val tracked =
+                                        activePointer?.let { pid ->
+                                            event.changes.firstOrNull { it.id == pid }
+                                        }
+                                    if (tracked == null) {
+                                        val down = event.changes.firstOrNull { it.pressed }
+                                        if (down != null) {
+                                            activePointer = down.id
+                                            down.consume()
+                                            pressed = true
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (currentOnClickOverride == null) {
+                                                currentOnPressChanged(true)
+                                            }
+                                        }
+                                    } else if (!tracked.pressed) {
+                                        tracked.consume()
+                                        activePointer = null
+                                        val wasInside =
+                                            tracked.position.x in 0f..size.width.toFloat() &&
+                                                tracked.position.y in 0f..size.height.toFloat()
+                                        pressed = false
+                                        val override = currentOnClickOverride
+                                        if (override != null) {
+                                            if (wasInside) {
+                                                override()
+                                            }
+                                        } else {
+                                            currentOnPressChanged(false)
+                                        }
+                                    } else {
+                                        tracked.consume()
                                     }
                                 }
                             }
@@ -488,9 +555,14 @@ private fun ArcadePillButton(
                     } else {
                         Modifier
                     },
-                ),
+                ).padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
-        val contentColor = if (pressed) PureBlack else PureWhite
+        val contentColor =
+            when {
+                !enabled -> SilverGray.copy(alpha = 0.65f)
+                pressed -> PureBlack
+                else -> PureWhite
+            }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),

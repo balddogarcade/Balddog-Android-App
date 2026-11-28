@@ -2018,7 +2018,10 @@ data class ScoreHudInfo (
     var `bestSessionScore`: kotlin.ULong, 
     var `pendingSubmitScore`: kotlin.ULong, 
     var `rankingEligible`: kotlin.Boolean, 
-    var `creditsUsed`: kotlin.UByte
+    var `creditsUsed`: kotlin.UByte, 
+    var `coinsInserted`: kotlin.UByte, 
+    var `rejectedCoinSeq`: kotlin.UInt, 
+    var `coinVerifying`: kotlin.Boolean
 ) {
     
     companion object
@@ -2035,6 +2038,9 @@ public object FfiConverterTypeScoreHudInfo: FfiConverterRustBuffer<ScoreHudInfo>
             FfiConverterULong.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -2043,7 +2049,10 @@ public object FfiConverterTypeScoreHudInfo: FfiConverterRustBuffer<ScoreHudInfo>
             FfiConverterULong.allocationSize(value.`bestSessionScore`) +
             FfiConverterULong.allocationSize(value.`pendingSubmitScore`) +
             FfiConverterBoolean.allocationSize(value.`rankingEligible`) +
-            FfiConverterUByte.allocationSize(value.`creditsUsed`)
+            FfiConverterUByte.allocationSize(value.`creditsUsed`) +
+            FfiConverterUByte.allocationSize(value.`coinsInserted`) +
+            FfiConverterUInt.allocationSize(value.`rejectedCoinSeq`) +
+            FfiConverterBoolean.allocationSize(value.`coinVerifying`)
     )
 
     override fun write(value: ScoreHudInfo, buf: ByteBuffer) {
@@ -2052,6 +2061,9 @@ public object FfiConverterTypeScoreHudInfo: FfiConverterRustBuffer<ScoreHudInfo>
             FfiConverterULong.write(value.`pendingSubmitScore`, buf)
             FfiConverterBoolean.write(value.`rankingEligible`, buf)
             FfiConverterUByte.write(value.`creditsUsed`, buf)
+            FfiConverterUByte.write(value.`coinsInserted`, buf)
+            FfiConverterUInt.write(value.`rejectedCoinSeq`, buf)
+            FfiConverterBoolean.write(value.`coinVerifying`, buf)
     }
 }
 

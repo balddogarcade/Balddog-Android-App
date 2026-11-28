@@ -64,10 +64,16 @@ pub struct ScoreHudStats {
     pub pending_submit_score: u64,
     pub ranking_eligible: bool,
     pub credits_used: u8,
+    pub coins_inserted: u8,
+    pub rejected_coin_seq: u32,
+    pub coin_verifying: bool,
 }
 
 pub const RETRO_COIN_MASK: u16 = 1 << 2;
 pub const RETRO_START_MASK: u16 = 1 << 3;
+const COIN_PULSE_FRAMES: usize = 3;
+const COIN_SETTLE_FRAMES: usize = 2;
+const COIN_PROBE_TOTAL_FRAMES: usize = COIN_PULSE_FRAMES + COIN_SETTLE_FRAMES;
 
 /// Rastrea créditos 1CC desde el frame 0 a nivel de bitmasks Libretro (`RETRO_COIN_MASK` y `RETRO_START_MASK`):
 /// - Cuenta toda inserción de moneda (`P1..P4`) desde el arranque, pantalla de título y selección de personaje,
@@ -155,6 +161,82 @@ impl CoinTracker {
     pub fn credits_used(&self) -> u8 {
         self.coins_inserted().min(u8::MAX as u32) as u8
     }
+
+    pub fn total_coins_clamped(&self) -> u8 {
+        self.total_coins.min(u8::MAX as u32) as u8
+    }
+
+    /// Registra una moneda ya verificada causalmente sobre la RAM del juego.
+    pub fn record_verified_coin(&mut self) -> u8 {
+        self.total_coins = self.total_coins.saturating_add(1);
+        if self.runs_started >= 1 {
+            self.post_first_run_coins = self.post_first_run_coins.saturating_add(1);
+        }
+        self.credits_used()
+    }
+}
+
+struct CoinProbe {
+    port: usize,
+    baseline_state: Vec<u8>,
+    frame_idx: usize,
+    recorded_inputs: [[u16; 4]; COIN_PROBE_TOTAL_FRAMES],
+}
+
+trait CoinProbeCore {
+    fn probe_system_ram(&self) -> Option<&[u8]>;
+    fn probe_save_state(&self) -> Result<Vec<u8>, CoreError>;
+    fn probe_load_state(&self, data: &[u8]) -> Result<(), CoreError>;
+    fn probe_step(&self, inputs: [u16; 4]);
+}
+
+impl CoinProbeCore for LibretroCore {
+    fn probe_system_ram(&self) -> Option<&[u8]> {
+        self.system_ram()
+    }
+
+    fn probe_save_state(&self) -> Result<Vec<u8>, CoreError> {
+        self.save_state_bytes()
+    }
+
+    fn probe_load_state(&self, data: &[u8]) -> Result<(), CoreError> {
+        self.load_state_bytes(data)
+    }
+
+    fn probe_step(&self, inputs: [u16; 4]) {
+        self.set_inputs(inputs);
+        self.run_frame();
+        self.take_video_frame(|_, _, _| {});
+        self.take_audio_samples(|_| {});
+    }
+}
+
+fn verify_coin_effect_on_core<C: CoinProbeCore>(core: &C, probe: &CoinProbe) -> bool {
+    let Some(ram_with_coin) = core.probe_system_ram().map(|s| s.to_vec()) else {
+        return true;
+    };
+    let Ok(after_state) = core.probe_save_state() else {
+        return true;
+    };
+    if core.probe_load_state(&probe.baseline_state).is_err() {
+        return true;
+    }
+    for frame_in in &probe.recorded_inputs {
+        let mut without_coin = *frame_in;
+        without_coin[probe.port] &= !RETRO_COIN_MASK;
+        core.probe_step(without_coin);
+    }
+    let changed = core
+        .probe_system_ram()
+        .map(|ram_without_coin| ram_without_coin != ram_with_coin.as_slice())
+        .unwrap_or(true);
+    if let Err(e) = core.probe_load_state(&after_state) {
+        record_log(
+            "ERROR",
+            &format!("Error restaurando after_state en CoinProbe: {e}"),
+        );
+    }
+    changed
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -218,6 +300,9 @@ struct SharedStats {
     pending_submit_score: AtomicU64,
     last_read_pending_submit: AtomicU64,
     credits_used: AtomicU8,
+    coins_inserted: AtomicU8,
+    rejected_coin_seq: AtomicU32,
+    coin_verifying: AtomicBool,
     is_replay: AtomicBool,
     replay_current_frame: AtomicU64,
     replay_total_frames: AtomicU64,
@@ -283,6 +368,9 @@ fn apply_leaderboard_frame(
     }
     let credits_used = coin_tracker.observe_frame(out.active, inputs);
     stats.credits_used.store(credits_used, Ordering::Release);
+    stats
+        .coins_inserted
+        .store(coin_tracker.total_coins_clamped(), Ordering::Release);
     if credits_used > 1 {
         stats.ranking_eligible.store(false, Ordering::Release);
         record_log(
@@ -605,6 +693,9 @@ impl EmulationSession {
                 let mut paused = false;
                 let mut inputs = [0u16; 4];
                 let mut coin_tracker = CoinTracker::new();
+                let mut prev_raw_coin = [false; 4];
+                let mut coin_hold_frames = [0usize; 4];
+                let mut coin_probe: Option<CoinProbe> = None;
                 let mut next_frame_at = Instant::now();
                 let mut fps_window_start = Instant::now();
                 let mut frames_in_window: u32 = 0;
@@ -1030,22 +1121,113 @@ impl EmulationSession {
                         }
                     } else {
                         let eligible = stats_clone.ranking_eligible.load(Ordering::Acquire);
-                        if eligible {
-                            if let Some(ref mut rec) = recorder {
-                                rec.push_frame(inputs);
+                        let probe_enabled = eligible && leaderboard.is_some();
+                        let mut effective_inputs = inputs;
+
+                        for port in 0..4 {
+                            let raw_coin = (inputs[port] & RETRO_COIN_MASK) != 0;
+                            let coin_rising = raw_coin && !prev_raw_coin[port];
+                            prev_raw_coin[port] = raw_coin;
+
+                            if coin_rising {
+                                if probe_enabled
+                                    && !coin_tracker.has_player_started()
+                                    && coin_probe.is_none()
+                                {
+                                    if let Ok(baseline_state) = core.save_state_bytes() {
+                                        coin_probe = Some(CoinProbe {
+                                            port,
+                                            baseline_state,
+                                            frame_idx: 0,
+                                            recorded_inputs: [[0; 4]; COIN_PROBE_TOTAL_FRAMES],
+                                        });
+                                        stats_clone.coin_verifying.store(true, Ordering::Release);
+                                    } else {
+                                        coin_hold_frames[port] = COIN_PULSE_FRAMES;
+                                    }
+                                } else if coin_probe.is_none() {
+                                    coin_hold_frames[port] = COIN_PULSE_FRAMES;
+                                }
+                            }
+
+                            if coin_hold_frames[port] > 0 {
+                                effective_inputs[port] |= RETRO_COIN_MASK;
+                                coin_hold_frames[port] -= 1;
                             }
                         }
-                        core.set_inputs(inputs);
+
+                        if let Some(ref mut probe) = coin_probe {
+                            if probe.frame_idx < COIN_PULSE_FRAMES {
+                                effective_inputs[probe.port] |= RETRO_COIN_MASK;
+                            } else {
+                                effective_inputs[probe.port] &= !RETRO_COIN_MASK;
+                            }
+                            probe.recorded_inputs[probe.frame_idx] = effective_inputs;
+                        }
+
+                        if eligible {
+                            if let Some(ref mut rec) = recorder {
+                                rec.push_frame(effective_inputs);
+                            }
+                        }
+                        core.set_inputs(effective_inputs);
                         core.run_frame();
+
+                        let mut tracker_inputs = effective_inputs;
+                        let skip_raw_coin_count =
+                            probe_enabled && !coin_tracker.has_player_started();
+                        if skip_raw_coin_count {
+                            for mask in &mut tracker_inputs {
+                                *mask &= !RETRO_COIN_MASK;
+                            }
+                        }
+
                         if let Some(ref mut lb) = leaderboard {
                             if eligible {
                                 if let Some(ram) = core.system_ram() {
                                     let out = lb.evaluate_frame(ram);
                                     apply_leaderboard_frame(
                                         out,
-                                        &inputs,
+                                        &tracker_inputs,
                                         &mut coin_tracker,
                                         &stats_clone,
+                                    );
+                                }
+                            }
+                        }
+
+                        if let Some(ref mut probe) = coin_probe {
+                            probe.frame_idx += 1;
+                            if probe.frame_idx >= COIN_PROBE_TOTAL_FRAMES {
+                                let finished_probe = coin_probe.take().unwrap();
+                                let accepted = verify_coin_effect_on_core(&core, &finished_probe);
+                                stats_clone.coin_verifying.store(false, Ordering::Release);
+                                if accepted {
+                                    let credits_used = coin_tracker.record_verified_coin();
+                                    stats_clone
+                                        .coins_inserted
+                                        .store(coin_tracker.total_coins_clamped(), Ordering::Release);
+                                    stats_clone
+                                        .credits_used
+                                        .store(credits_used, Ordering::Release);
+                                    if credits_used > 1 {
+                                        stats_clone
+                                            .ranking_eligible
+                                            .store(false, Ordering::Release);
+                                        record_log(
+                                            "INFO",
+                                            &format!(
+                                                "Continue detectado (credits_used={credits_used}): ranking deshabilitado y puntaje congelado"
+                                            ),
+                                        );
+                                    }
+                                } else {
+                                    stats_clone
+                                        .rejected_coin_seq
+                                        .fetch_add(1, Ordering::AcqRel);
+                                    record_log(
+                                        "INFO",
+                                        "Ficha ignorada por la ROM durante arranque/POST: sin penalización 1CC",
                                     );
                                 }
                             }
@@ -1192,6 +1374,9 @@ impl EmulationSession {
             pending_submit_score: pending,
             ranking_eligible: self.stats.ranking_eligible.load(Ordering::Acquire),
             credits_used: self.stats.credits_used.load(Ordering::Acquire),
+            coins_inserted: self.stats.coins_inserted.load(Ordering::Acquire),
+            rejected_coin_seq: self.stats.rejected_coin_seq.load(Ordering::Acquire),
+            coin_verifying: self.stats.coin_verifying.load(Ordering::Acquire),
         }
     }
 
@@ -1777,5 +1962,110 @@ mod tests {
         assert_eq!(super::aggregate_remote_ping_ms([]), 0);
         assert_eq!(super::aggregate_remote_ping_ms([24, 110, 48]), 110);
         assert_eq!(super::aggregate_remote_ping_ms([75]), 75);
+    }
+
+    struct MockProbeCore {
+        accepts_coin: bool,
+        transient_raw_copy: bool,
+        ram: std::cell::RefCell<[u8; 4]>,
+    }
+
+    impl MockProbeCore {
+        fn new(accepts_coin: bool, transient_raw_copy: bool) -> Self {
+            Self {
+                accepts_coin,
+                transient_raw_copy,
+                ram: std::cell::RefCell::new([0u8; 4]),
+            }
+        }
+    }
+
+    impl super::CoinProbeCore for MockProbeCore {
+        fn probe_system_ram(&self) -> Option<&[u8]> {
+            // SAFETY: solo se usa en test single-thread con copia inmediata.
+            unsafe { Some(&*self.ram.as_ptr()) }
+        }
+
+        fn probe_save_state(&self) -> Result<Vec<u8>, crate::CoreError> {
+            Ok(self.ram.borrow().to_vec())
+        }
+
+        fn probe_load_state(&self, data: &[u8]) -> Result<(), crate::CoreError> {
+            self.ram.borrow_mut().copy_from_slice(data);
+            Ok(())
+        }
+
+        fn probe_step(&self, inputs: [u16; 4]) {
+            let mut ram = self.ram.borrow_mut();
+            let coin_down = (inputs[0] & RETRO_COIN_MASK) != 0;
+            if self.transient_raw_copy {
+                ram[0] = u8::from(coin_down);
+            }
+            if self.accepts_coin && coin_down && ram[2] == 0 {
+                ram[1] = ram[1].saturating_add(1);
+                ram[2] = 1;
+            } else if !coin_down {
+                ram[2] = 0;
+            }
+            ram[3] = ram[3].wrapping_add(1);
+        }
+    }
+
+    #[test]
+    fn coin_probe_rejects_boot_ignored_and_transient_raw_copy() {
+        use super::{CoinProbe, CoinProbeCore, COIN_PROBE_TOTAL_FRAMES, COIN_PULSE_FRAMES};
+
+        // 1) Boot/POST: juego ignora COIN y copia raw input transitoriamente
+        let boot_core = MockProbeCore::new(false, true);
+        let baseline = boot_core.probe_save_state().unwrap();
+        let mut recorded = [[0u16; 4]; COIN_PROBE_TOTAL_FRAMES];
+        for (idx, frame_in) in recorded.iter_mut().enumerate() {
+            if idx < COIN_PULSE_FRAMES {
+                frame_in[0] = RETRO_COIN_MASK;
+            }
+            boot_core.probe_step(*frame_in);
+        }
+        let probe = CoinProbe {
+            port: 0,
+            baseline_state: baseline,
+            frame_idx: COIN_PROBE_TOTAL_FRAMES,
+            recorded_inputs: recorded,
+        };
+        assert!(!super::verify_coin_effect_on_core(&boot_core, &probe));
+        assert_eq!(boot_core.ram.borrow()[1], 0);
+        assert_eq!(boot_core.ram.borrow()[3], COIN_PROBE_TOTAL_FRAMES as u8);
+
+        // 2) Pantalla de título: juego sí acepta COIN y suma crédito persistente
+        let ready_core = MockProbeCore::new(true, true);
+        let baseline_ready = ready_core.probe_save_state().unwrap();
+        for (idx, frame_in) in recorded.iter_mut().enumerate() {
+            frame_in[0] = if idx < COIN_PULSE_FRAMES {
+                RETRO_COIN_MASK
+            } else {
+                0
+            };
+            ready_core.probe_step(*frame_in);
+        }
+        let probe_ready = CoinProbe {
+            port: 0,
+            baseline_state: baseline_ready,
+            frame_idx: COIN_PROBE_TOTAL_FRAMES,
+            recorded_inputs: recorded,
+        };
+        assert!(super::verify_coin_effect_on_core(&ready_core, &probe_ready));
+        assert_eq!(ready_core.ram.borrow()[1], 1);
+    }
+
+    #[test]
+    fn record_verified_coin_tracks_real_coins_and_1cc_limit() {
+        let mut tracker = CoinTracker::new();
+        assert_eq!(tracker.total_coins_clamped(), 0);
+        assert_eq!(tracker.credits_used(), 1);
+
+        assert_eq!(tracker.record_verified_coin(), 1);
+        assert_eq!(tracker.total_coins_clamped(), 1);
+
+        assert_eq!(tracker.record_verified_coin(), 2);
+        assert_eq!(tracker.total_coins_clamped(), 2);
     }
 }
