@@ -269,6 +269,31 @@ private fun ArcadeButtonCluster(
             ) {
                 val rOffset = rowBounds[0]?.topLeft ?: Offset.Zero
                 ArcadeCircleVisual(
+                    label = "L",
+                    size = btnSize,
+                    accent = MutedGray,
+                    pressed = (activeMask and RetroJoypad.L) != 0,
+                    editMode = editMode,
+                    onPositioned = { rect -> buttonBounds[RetroJoypad.L] = rect.translate(rOffset) },
+                )
+                ArcadeCircleVisual(
+                    label = "R",
+                    size = btnSize,
+                    accent = MutedGray,
+                    pressed = (activeMask and RetroJoypad.R) != 0,
+                    editMode = editMode,
+                    onPositioned = { rect -> buttonBounds[RetroJoypad.R] = rect.translate(rOffset) },
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy((12f * scale).dp),
+                modifier =
+                    Modifier.onGloballyPositioned { coords ->
+                        rowBounds[1] = coords.boundsInParent()
+                    },
+            ) {
+                val rOffset = rowBounds[1]?.topLeft ?: Offset.Zero
+                ArcadeCircleVisual(
                     label = "Y",
                     size = btnSize,
                     accent = SilverGray,
@@ -284,23 +309,15 @@ private fun ArcadeButtonCluster(
                     editMode = editMode,
                     onPositioned = { rect -> buttonBounds[RetroJoypad.X] = rect.translate(rOffset) },
                 )
-                ArcadeCircleVisual(
-                    label = "L",
-                    size = btnSize,
-                    accent = MutedGray,
-                    pressed = (activeMask and RetroJoypad.L) != 0,
-                    editMode = editMode,
-                    onPositioned = { rect -> buttonBounds[RetroJoypad.L] = rect.translate(rOffset) },
-                )
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy((12f * scale).dp),
                 modifier =
                     Modifier.onGloballyPositioned { coords ->
-                        rowBounds[1] = coords.boundsInParent()
+                        rowBounds[2] = coords.boundsInParent()
                     },
             ) {
-                val rOffset = rowBounds[1]?.topLeft ?: Offset.Zero
+                val rOffset = rowBounds[2]?.topLeft ?: Offset.Zero
                 ArcadeCircleVisual(
                     label = "B",
                     size = btnSize,
@@ -316,14 +333,6 @@ private fun ArcadeButtonCluster(
                     pressed = (activeMask and RetroJoypad.A) != 0,
                     editMode = editMode,
                     onPositioned = { rect -> buttonBounds[RetroJoypad.A] = rect.translate(rOffset) },
-                )
-                ArcadeCircleVisual(
-                    label = "R",
-                    size = btnSize,
-                    accent = MutedGray,
-                    pressed = (activeMask and RetroJoypad.R) != 0,
-                    editMode = editMode,
-                    onPositioned = { rect -> buttonBounds[RetroJoypad.R] = rect.translate(rOffset) },
                 )
             }
         }
