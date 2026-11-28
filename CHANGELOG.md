@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Eliminated 60 FPS CPU framebuffer copies (`LastFrameBuffer`) in `balddog-core` in favor of on-demand `LibretroCore::with_last_frame()` screenshot capture, and added direct JNI `NativeSurfaceBridge.setInputNative()` for low-overhead input delivery.
 - Replaced 2-second REST room polling in `GameActivity` with `ArcadeRepository.observeRoomClosed()` via Supabase Realtime (`050_ensure_rooms_realtime_and_indexes.sql`) and deduplicated `setAudioDucking()` calls.
 - Introduced `ArcadeRepository.getInstance()` singleton, `ProfileViewModel`, `MainShellViewModel`, and `RoomLobbyViewModel` (`lifecycle-viewmodel-compose`), and enabled `useLegacyPackaging = false` after verifying ≥16 KB ELF alignment across all packaged `.so` libraries including JNA `libjnidispatch.so`.
+- Wired `MainShellViewModel` and `RoomLobbyViewModel` into `MainShellScreen` and `RoomLobbyScreen` to preserve catalog, rooms, profile, chat, and latency state across configuration changes and recompositions.
+- Split pure DOM SVG descriptor parsing (`parseDiceBearSvgDescriptors`) in `DiceBearPixelArt` so `AvatarRandomizerTest` runs deterministically in standard JVM unit tests.
+- Refactored `VoiceAudioManager` capture/playback loops into focused helpers, wrapped long lines in `WikiHelpScreen`, fixed Kotlin deprecation/nullability warnings (`ProfileComponents`, `GameRankingScreen`, `MainShellScreen`, `RankingsScreen`), and resolved all `cargo clippy --all-targets -- -D warnings` diagnostics across the Rust workspace.
 - Replaced the external YouTube browser intent in `GameDetailScreen` with an in-app 16:9 embedded player dialog (`YouTubeEmbedPlayerDialog` using `youtube-nocookie.com/embed`) with automatic `WebView` cleanup on dismiss and a secondary "Abrir en YouTube" fallback button.
 
 ### Security

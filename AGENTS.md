@@ -333,7 +333,7 @@ Al modificar workflows de CI, dependencias Gradle/Rust o código Kotlin/Rust:
    - **Cero secretos en CI:** No uses `secrets.*` en `jobs.<id>.if` (inválido en GitHub Actions). `SONAR_TOKEN` vive en `local.properties` (ignorado) y GitHub Secrets.
 3. **Invariantes de Calidad (`.github/workflows/quality.yml`):**
    - **Detekt / ktlint / Qodana / SonarCloud:** Excluyen `app/src/main/java/uniffi/**` (bindings autogenerados).
-   - Antes de pushear cambios en Rust, ejecuta `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` y `cargo clippy --manifest-path rust/Cargo.toml --all-targets`.
+   - Antes de pushear cambios en Rust, ejecuta `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` y `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`.
 4. **Referencia:** Consultar [docs/CI_QUALITY_AND_SECURITY.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/CI_QUALITY_AND_SECURITY.md).
 
 ---

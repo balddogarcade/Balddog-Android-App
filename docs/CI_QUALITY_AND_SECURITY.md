@@ -69,3 +69,4 @@ source scripts/env.sh && unset GRADLE_USER_HOME && ./gradlew assembleRelease
 - **Plugins Kotlin (`compose` y `serialization`):** `2.4.21` en `build.gradle.kts`.
 - **SDKs:** `compileSdk = 37.2` (`platforms;android-37.2`), `targetSdk = 36`, `minSdk = 26`.
 - **Supabase BOM (`3.9.0`):** `EncryptedSessionManager` en [SupabaseClientProvider.kt](file:///media/carlos/DATA1/DEV/Balddog-Android-App/app/src/main/java/dog/bald/arcade/data/SupabaseClientProvider.kt) implementa `loadSession(): UserSession` y `loadSessionOrNull(): UserSession?`.
+- **Calidad estática y pruebas JVM:** El workspace Rust pasa `cargo clippy --all-targets -- -D warnings` con cero advertencias; `VoiceAudioManager` mantiene sus bucles de captura/reproducción desacoplados en helpers de baja complejidad, y `DiceBearPixelArt.parseDiceBearSvgDescriptors()` permite ejecutar `AvatarRandomizerTest` en JVM puro sin stubs de Android.
