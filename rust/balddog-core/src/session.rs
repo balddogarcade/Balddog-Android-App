@@ -260,7 +260,10 @@ struct ReplayKeyframeCache {
 
 impl ReplayKeyframeCache {
     fn maybe_insert(&mut self, frame: u64, core: &mut crate::retro::core::LibretroCore) {
-        if frame == 0 || frame % REPLAY_KEYFRAME_INTERVAL != 0 || self.frames.contains_key(&frame) {
+        if frame == 0
+            || !frame.is_multiple_of(REPLAY_KEYFRAME_INTERVAL)
+            || self.frames.contains_key(&frame)
+        {
             return;
         }
         if let Ok(state) = core.save_state_bytes() {
@@ -971,17 +974,17 @@ impl EmulationSession {
                             stats_clone.reconnect_secs_left.store(left, Ordering::Relaxed);
                         }
 
-                        if p2p.current_state() == SessionState::Synchronizing {
-                            if last_sync_log.elapsed() >= Duration::from_secs(2) {
-                                record_log(
-                                    "INFO",
-                                    &format!(
-                                        "GGRS esperando sincronización P2P... local_handle={local_handle}, estado={:?}",
-                                        p2p.current_state()
-                                    ),
-                                );
-                                last_sync_log = Instant::now();
-                            }
+                        if p2p.current_state() == SessionState::Synchronizing
+                            && last_sync_log.elapsed() >= Duration::from_secs(2)
+                        {
+                            record_log(
+                                "INFO",
+                                &format!(
+                                    "GGRS esperando sincronización P2P... local_handle={local_handle}, estado={:?}",
+                                    p2p.current_state()
+                                ),
+                            );
+                            last_sync_log = Instant::now();
                         }
 
                         if p2p.current_state() == SessionState::Running {

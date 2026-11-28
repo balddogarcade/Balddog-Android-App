@@ -194,7 +194,7 @@ pub(crate) fn convert_frame_to_rgba(
             for y in 0..height {
                 let src_row = &src[y * pitch..y * pitch + min_row_bytes];
                 let dst_row = &mut dst_rgba[y * width * 4..(y + 1) * width * 4];
-                for (x, bytes) in src_row.chunks_exact(2).enumerate() {
+                for (x, bytes) in src_row.as_chunks::<2>().0.iter().enumerate() {
                     let px = u16::from_ne_bytes([bytes[0], bytes[1]]);
                     let r = ((px >> 11) & 0x1F) as u8;
                     let g = ((px >> 5) & 0x3F) as u8;
@@ -211,7 +211,7 @@ pub(crate) fn convert_frame_to_rgba(
             for y in 0..height {
                 let src_row = &src[y * pitch..y * pitch + min_row_bytes];
                 let dst_row = &mut dst_rgba[y * width * 4..(y + 1) * width * 4];
-                for (x, bytes) in src_row.chunks_exact(4).enumerate() {
+                for (x, bytes) in src_row.as_chunks::<4>().0.iter().enumerate() {
                     let px = u32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
                     let idx = x * 4;
                     dst_row[idx] = ((px >> 16) & 0xFF) as u8;
@@ -226,7 +226,7 @@ pub(crate) fn convert_frame_to_rgba(
             for y in 0..height {
                 let src_row = &src[y * pitch..y * pitch + min_row_bytes];
                 let dst_row = &mut dst_rgba[y * width * 4..(y + 1) * width * 4];
-                for (x, bytes) in src_row.chunks_exact(2).enumerate() {
+                for (x, bytes) in src_row.as_chunks::<2>().0.iter().enumerate() {
                     let px = u16::from_ne_bytes([bytes[0], bytes[1]]);
                     let r = ((px >> 10) & 0x1F) as u8;
                     let g = ((px >> 5) & 0x1F) as u8;

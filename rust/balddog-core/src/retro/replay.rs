@@ -158,11 +158,11 @@ impl ReplayPlayer {
         }
         let initial_state = raw[BSV_HEADER_LEN..payload_start].to_vec();
         let frame_bytes = &raw[payload_start..];
-        if frame_bytes.len() % BYTES_PER_FRAME != 0 {
+        if !frame_bytes.len().is_multiple_of(BYTES_PER_FRAME) {
             return Err(ReplayError::TruncatedFrames);
         }
         let mut frames = Vec::with_capacity(frame_bytes.len() / BYTES_PER_FRAME);
-        for chunk in frame_bytes.chunks_exact(BYTES_PER_FRAME) {
+        for chunk in frame_bytes.as_chunks::<BYTES_PER_FRAME>().0 {
             frames.push([
                 u16::from_le_bytes([chunk[0], chunk[1]]),
                 u16::from_le_bytes([chunk[2], chunk[3]]),

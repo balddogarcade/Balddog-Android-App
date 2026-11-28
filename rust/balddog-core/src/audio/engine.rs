@@ -26,8 +26,13 @@ mod stereo_ring {
         /// Encola únicamente frames estéreo completos `(L, R)` para impedir que un overrun impar
         /// o un slice impar desfase los canales L/R permanentemente.
         pub(crate) fn push_interleaved(&mut self, samples: &[i16]) -> usize {
-            self.producer
-                .push_iter(&mut samples.chunks_exact(2).map(|pair| (pair[0], pair[1])))
+            self.producer.push_iter(
+                &mut samples
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|pair| (pair[0], pair[1])),
+            )
         }
     }
 

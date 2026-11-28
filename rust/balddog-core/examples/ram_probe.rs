@@ -131,7 +131,7 @@ fn run_scan(core: &mut LibretroCore, snap_path: Option<&str>, boot_frames: u32, 
         core.take_video_frame(|w, h, rgba| {
             let header = format!("P6\n{w} {h}\n255\n");
             let mut out = header.into_bytes();
-            for chunk in rgba.chunks_exact(4) {
+            for chunk in rgba.as_chunks::<4>().0 {
                 out.extend_from_slice(&chunk[..3]);
             }
             let _ = std::fs::write(path, out);
@@ -148,7 +148,12 @@ fn run_scan(core: &mut LibretroCore, snap_path: Option<&str>, boot_frames: u32, 
             decode_bcd_be(&sw1),
             decode_bcd_be(&sw2),
         ) {
-            if b0 == 0 && b1 <= b2 && b2 >= 100 && b2 <= 100_000 && b2 % 10 == 0 && b1 % 10 == 0 {
+            if b0 == 0
+                && b1 <= b2
+                && (100..=100_000).contains(&b2)
+                && b2.is_multiple_of(10)
+                && b1.is_multiple_of(10)
+            {
                 println!(
                     "  bcd4_sw @ 0x{i:04X}: 0 -> {b1} -> {b2} raw={:02X?}",
                     &ram_s2[i..i + 4]
@@ -158,7 +163,12 @@ fn run_scan(core: &mut LibretroCore, snap_path: Option<&str>, boot_frames: u32, 
         let u0 = u32::from_be_bytes(sw0);
         let u1 = u32::from_be_bytes(sw1);
         let u2 = u32::from_be_bytes(sw2);
-        if u0 == 0 && u1 <= u2 && u2 >= 100 && u2 <= 100_000 && u2 % 10 == 0 && u1 % 10 == 0 {
+        if u0 == 0
+            && u1 <= u2
+            && (100..=100_000).contains(&u2)
+            && u2.is_multiple_of(10)
+            && u1.is_multiple_of(10)
+        {
             println!(
                 "  u32_sw  @ 0x{i:04X}: 0 -> {u1} -> {u2} raw={:02X?}",
                 &ram_s2[i..i + 4]
@@ -327,7 +337,7 @@ fn main() {
         }
         core.take_video_frame(|w, h, data| {
             let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
-            for px in data.chunks_exact(4) {
+            for px in data.as_chunks::<4>().0 {
                 ppm.extend_from_slice(&[px[2], px[1], px[0]]);
             }
             let _ = std::fs::write(out_ppm, ppm);

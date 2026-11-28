@@ -89,7 +89,7 @@ impl JitterBuffer {
         while self.packets.len() > self.max_frames {
             if let Some(dropped) = self.packets.pop_front() {
                 let next = dropped.seq.wrapping_add(1);
-                if self.next_seq.map_or(true, |cur| seq_diff(next, cur) > 0) {
+                if self.next_seq.is_none_or(|cur| seq_diff(next, cur) > 0) {
                     self.next_seq = Some(next);
                 }
             }
