@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-28
+
+### Fixed
+- Fixed `dlopen failed` when launching a ROM under `useLegacyPackaging = false`: added a fallback in `LibretroCore::load` (`rust/balddog-core/src/retro/core.rs`) to open `libfbneo_libretro.so` by library name when the unextracted `nativeLibraryDir` path is absent on disk, and updated `engine_info` (`rust/balddog-core/src/lib.rs`) to check both the filesystem path and `Library::new("libfbneo_libretro.so")`.
+
 ## [0.6.0] - 2026-11-28
 
 ### Added
@@ -170,7 +175,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - P2P Netplay with GGRS rollback, dual-candidate endpoint resolution, and voice chat.
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
-[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.1
 [0.6.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.0
 [0.5.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.5.0
 [0.4.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.4.0
