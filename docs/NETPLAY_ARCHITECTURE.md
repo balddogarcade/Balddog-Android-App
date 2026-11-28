@@ -196,3 +196,43 @@ I balddog: Primer frame de emulación renderizado: 384x224
    - `MainShellScreen` consulta `get_matchmaking_stats()` cada 12s en la pestaña Salas.
    - `AndroidManifest.xml` y `MainActivity` soportan Android App Links (`https://bald.dog/room/<uuid>` y `balddog://room/<uuid>`) validados con `MatchmakingPolicy`.
    - `RoomLobbyScreen` descarga automáticamente la ROM en segundo plano mostrando una barra de avance en el botón **"MARCAR LISTO"**.
+
+---
+
+## Arquitectura Híbrida P2P + Cloudflare TURN (Definiciones de Diseño)
+
+Para eliminar los timeouts de `SessionState::Synchronizing` en redes móviles (4G/5G detrás de CGNAT simétrico) sin afectar la latencia ni el flujo P2P directo en Wi-Fi/LAN, la arquitectura sigue estas **30+10 definiciones de diseño**:
+
+### Transporte y Conmutación (`rust/balddog-netplay`)
+1. **Umbral de Fallback Inicial:** `2.8s` sin respuesta P2P directa antes de conmutar a Cloudflare TURN.
+2. **Failover Continuo (Mid-Game):** Si durante una partida activa se corta la ruta directa por `> 3.5s` (ej. cambio Wi-Fi → 4G en caliente), conmutar automáticamente a TURN antes de vencer `disconnect_timeout`.
+3. **Granularidad `per-peer`:** En salas de 2–4 jugadores, la ruta se decide por cada par independientemente.
+4. **Recepción Dual + Auto-promoción Simétrica:** Escucha simultánea en socket directo y `TurnClient`; si llega un paquete válido de un par por `TURN` mientras `Direct` no responde, conmuta de inmediato a `TurnRelay`.
+5. **Traducción Transparente de Identidad en GGRS:** GGRS siempre ve el `peer.addr` lógico original; `HybridNetplaySocket` traduce internamente `peer.addr ↔ (direct_addr, relay_addr, channel_number)` sin reiniciar GGRS.
+6. **Pre-binding desde `t = 0`:** Enviar `CreatePermission` + `ChannelBind` en background desde el segundo 0 para conmutar instantáneamente al llegar a `2.8s` / `3.5s`.
+7. **Destino TURN en 4G ↔ Wi-Fi:** Usar `peer.relay_endpoint ?: peer.public_endpoint` como destino del `ChannelBind`.
+8. **Permisos Estrictos:** `CreatePermission` y `ChannelBind` únicamente para los pares de la sala; descartar `ChannelData` de canales desconocidos.
+9. **Compatibilidad RFC 5766 (`Data Indication`):** Decodificar también `Data Indication` (`0x0017`) para pares autorizados además de `ChannelData` (`0x4000..=0x7FFF`).
+10. **Buffers y MTU:** Buffers de `2048` bytes en `TurnClient` sin fragmentación propia, manteniendo la fragmentación estándar de GGRS.
+11. **Continuidad del Socket TURN:** Socket UDP dedicado en Rust (`balddog-android`) reutilizable desde el Lobby hasta `GameActivity` preservando la 5-tupla NAT, sin colisionar con `LobbyLatencyMonitor` ni con el socket P2P de GGRS.
+12. **Resiliencia del `Allocate` Inicial:** Hasta 3 intentos UDP (`~1.2s` c/u) en background antes de degradar a P2P directo.
+13. **Partidas Largas (`> 5 min`) y `438 Stale Nonce`:** Renovación automática no-bloqueante de `Allocation` + `Permission` + `ChannelBind` cada `~240s`, manejando `438 Stale Nonce` sin cortar `ChannelData`.
+14. **Ciclo Android (Minimizar/Reanudar):** Failover continuo + re-`Allocate` automático si el socket TURN reporta error de red al reanudar.
+15. **I/O 100% No-bloqueante en `balddog-emu`:** Cero `sleep` o llamadas bloqueantes dentro del bucle de 60 FPS; todo `fetch` HTTP y `Allocate` inicial corre en `Dispatchers.IO`.
+16. **Resolución DNS IPv4-first:** Resolver `turn.cloudflare.com:3478` priorizando IPv4 (`0.0.0.0:0`) con fallback a IPv6.
+17. **Transporte TURN y Crates:** UDP puro (`:3478`) con crates RustCrypto (`hmac`, `sha1`, `md-5`, MIT/Apache-2.0) verificados con `cargo-deny`.
+18. **Alcance (Juego + Voz):** Cubre tanto **GGRS** como el **canal de voz Opus**.
+19. **Limpieza Explícita (`Refresh(0)`):** Enviar `Refresh(lifetime = 0)` *best-effort* y cerrar sockets TURN al salir del lobby (sin partida) o en `stop_game()`.
+20. **Timers GGRS Sin Cambios:** Mantener `input_delay = 2` (online), `disconnect_timeout_secs = 20`, `DISCONNECT_NOTIFY_DELAY_SECS = 3`, y timeout de sincronización total de `25s` en `GameActivity`.
+
+### Backend, Lobby, UX, Seguridad y Calidad
+21. **Momento de `Allocate` y Aislamiento entre Salas:** En background al entrar al Lobby Online (`mode != "lan"`). Al reclamar slot en una sala nueva, `relay_endpoint` arranca en `null`; `leave` limpia el slot completo.
+22. **Atomicidad SQL `054` (`COALESCE`):** `update_room_slot` actualiza `relay_endpoint` / `voice_relay_endpoint` de forma aditiva sin sobrescribir `endpoint` STUN ni resetear `is_ready`.
+23. **Re-alocación en Revanchas:** Al volver al `RoomLobbyScreen` tras `stop_game()`, re-alocar usando credenciales cacheadas en `TurnCredentialsManager`.
+24. **Tolerancia a Fallos:** Degradación elegante a P2P directo; nunca bloquear el lobby, el botón **LISTO** ni el lanzamiento.
+25. **Salas LAN (`mode == "lan"`):** Omitir por completo toda lógica, llamadas HTTP y sockets TURN.
+26. **TTL y Caché:** TTL de `3600s` con caché en memoria y renovación automática si faltan `< 600s`.
+27. **Seguridad Edge Function `turn-credentials`:** Validar JWT (`is_anonymous === false`), membresía en `room_id` activa (si se envía) y cooldown en memoria por `uid` de `15s` (sin tabla extra en PostgreSQL).
+28. **UX en Lobby y Partida:** Badge **`RELAY`** en la tarjeta del jugador en el lobby si no hay ping directo pero sí `relay_endpoint`; en partida, transición en overlay (*"CONECTANDO P2P DIRECTO..."* → *"RED MÓVIL DETECTADA — CONECTANDO VÍA CLOUDFLARE TURN..."*) y badge discreto **`RELAY`** junto al ping en el HUD solo cuando `using_turn_relay == true`.
+29. **Telemetría PII-free y Versionado:** Crashlytics, Analytics y Performance registran únicamente `transport_route`, tiempos y códigos numéricos (cero IPs o secretos). Cambios registrados bajo `## [Unreleased]` en `CHANGELOG.md` sin tags.
+30. **Trazabilidad:** Commits periódicos en inglés, autor exclusivo `cjbaezilla`, cero secretos expuestos.
