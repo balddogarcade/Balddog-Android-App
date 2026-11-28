@@ -162,120 +162,137 @@ private data class ParsedSvgPath(
     val alpha: Float,
 )
 
+internal data class ResolvedLayerDescriptor(
+    val pathData: String,
+    val fillHex: String,
+    val alpha: Float,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+)
+
+private data class ParsedSvgDescriptor(
+    val pathData: String,
+    val fillHex: String,
+    val alpha: Float,
+)
+
 private val svgTranslateRegex = Regex("""translate\(\s*([+-]?\d+(?:\.\d+)?)(?:[\s,]+([+-]?\d+(?:\.\d+)?))?\s*\)""")
 
-internal fun parseDiceBearSvgLayers(svg: String): List<ResolvedLayer> {
-    val result = mutableListOf<ResolvedLayer>()
-    val defsGroups = mutableMapOf<String, MutableList<ParsedSvgPath>>()
+internal fun parseDiceBearSvgDescriptors(svg: String): List<ResolvedLayerDescriptor> {
+    val result = mutableListOf<ResolvedLayerDescriptor>()
+    val defsGroups = mutableMapOf<String, MutableList<ParsedSvgDescriptor>>()
 
     runCatching {
-        val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = false }
-        val parser = factory.newPullParser()
-        parser.setInput(StringReader(svg))
+        val doc =
+            javax.xml.parsers.DocumentBuilderFactory
+                .newInstance()
+                .apply { isNamespaceAware = false }
+                .newDocumentBuilder()
+                .parse(org.xml.sax.InputSource(StringReader(svg)))
 
-        var inDefs = false
-        var currentDefGroupId: String? = null
-        var defGroupDepth = 0
-        var groupFill: String? = null
-        var groupOpacity: Float? = null
+        fun walk(
+            node: org.w3c.dom.Node,
+            inDefs: Boolean,
+            currentDefGroupId: String?,
+            groupFill: String?,
+            groupOpacity: Float?,
+        ) {
+            if (node.nodeType != org.w3c.dom.Node.ELEMENT_NODE) {
+                val children = node.childNodes
+                for (i in 0 until children.length) {
+                    walk(children.item(i), inDefs, currentDefGroupId, groupFill, groupOpacity)
+                }
+                return
+            }
+            val el = node as org.w3c.dom.Element
+            val tag = el.tagName
+            var nextInDefs = inDefs
+            var nextDefId = currentDefGroupId
+            var nextFill = groupFill
+            var nextOpacity = groupOpacity
 
-        var eventType = parser.eventType
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            when (eventType) {
-                XmlPullParser.START_TAG -> {
-                    val tag = parser.name
-                    when (tag) {
-                        "defs" -> inDefs = true
-                        "g" -> {
-                            groupFill = parser.getAttributeValue(null, "fill") ?: groupFill
-                            groupOpacity = parser.getAttributeValue(null, "fill-opacity")?.toFloatOrNull() ?: groupOpacity
-                            if (inDefs) {
-                                val id = parser.getAttributeValue(null, "id")
-                                if (currentDefGroupId == null && !id.isNullOrBlank()) {
-                                    currentDefGroupId = id
-                                    defGroupDepth = 1
-                                    defsGroups.getOrPut(id) { mutableListOf() }
-                                } else if (currentDefGroupId != null) {
-                                    defGroupDepth++
-                                }
-                            }
-                        }
-                        "path" -> {
-                            val d = parser.getAttributeValue(null, "d")
-                            val fill = parser.getAttributeValue(null, "fill") ?: groupFill
-                            if (d != null && fill != null && !fill.equals("none", ignoreCase = true)) {
-                                val color = parseSvgColor(fill)
-                                val alpha = parser.getAttributeValue(null, "fill-opacity")?.toFloatOrNull()
-                                    ?: groupOpacity
-                                    ?: 1f
-                                val path = runCatching {
-                                    PathParser().parsePathString(d).toPath().apply {
-                                        fillType = PathFillType.EvenOdd
-                                    }
-                                }.getOrNull()
-                                if (color != null && path != null) {
-                                    if (inDefs && currentDefGroupId != null) {
-                                        defsGroups[currentDefGroupId]?.add(ParsedSvgPath(path, color, alpha))
-                                    } else if (!inDefs) {
-                                        result.add(ResolvedLayer(path = path, color = color, alpha = alpha))
-                                    }
-                                }
-                            }
-                        }
-                        "use" -> {
-                            if (!inDefs) {
-                                val href = parser.getAttributeValue(null, "href")
-                                    ?: parser.getAttributeValue(null, "xlink:href")
-                                val refId = href?.removePrefix("#")
-                                val groupPaths = refId?.let { defsGroups[it] }
-                                if (!groupPaths.isNullOrEmpty()) {
-                                    val transform = parser.getAttributeValue(null, "transform").orEmpty()
-                                    val match = svgTranslateRegex.find(transform)
-                                    val tx = match?.groupValues?.getOrNull(1)?.toFloatOrNull() ?: 0f
-                                    val ty = match?.groupValues?.getOrNull(2)?.toFloatOrNull() ?: 0f
-                                    for (p in groupPaths) {
-                                        result.add(
-                                            ResolvedLayer(
-                                                path = p.path,
-                                                color = p.color,
-                                                alpha = p.alpha,
-                                                offsetX = tx,
-                                                offsetY = ty,
-                                            ),
-                                        )
-                                    }
-                                }
-                            }
+            when (tag) {
+                "defs" -> nextInDefs = true
+                "g" -> {
+                    el.getAttribute("fill").takeIf { it.isNotBlank() }?.let { nextFill = it }
+                    el.getAttribute("fill-opacity").toFloatOrNull()?.let { nextOpacity = it }
+                    if (inDefs && currentDefGroupId == null) {
+                        val id = el.getAttribute("id")
+                        if (id.isNotBlank()) {
+                            nextDefId = id
+                            defsGroups.getOrPut(id) { mutableListOf() }
                         }
                     }
                 }
-                XmlPullParser.END_TAG -> {
-                    when (parser.name) {
-                        "defs" -> {
-                            inDefs = false
-                            currentDefGroupId = null
-                            defGroupDepth = 0
+                "path" -> {
+                    val d = el.getAttribute("d")
+                    val fill = el.getAttribute("fill").takeIf { it.isNotBlank() } ?: groupFill
+                    if (d.isNotBlank() && !fill.isNullOrBlank() && !fill.equals("none", ignoreCase = true)) {
+                        val alpha = el.getAttribute("fill-opacity").toFloatOrNull() ?: groupOpacity ?: 1f
+                        if (inDefs && currentDefGroupId != null) {
+                            defsGroups[currentDefGroupId]?.add(ParsedSvgDescriptor(d, fill, alpha))
+                        } else if (!inDefs) {
+                            result.add(ResolvedLayerDescriptor(pathData = d, fillHex = fill, alpha = alpha))
                         }
-                        "g" -> {
-                            groupFill = null
-                            groupOpacity = null
-                            if (inDefs && currentDefGroupId != null) {
-                                defGroupDepth--
-                                if (defGroupDepth <= 0) {
-                                    currentDefGroupId = null
-                                    defGroupDepth = 0
-                                }
+                    }
+                }
+                "use" -> {
+                    if (!inDefs) {
+                        val href =
+                            el.getAttribute("href").takeIf { it.isNotBlank() }
+                                ?: el.getAttribute("xlink:href")
+                        val refId = href.removePrefix("#")
+                        val groupPaths = defsGroups[refId]
+                        if (!groupPaths.isNullOrEmpty()) {
+                            val transform = el.getAttribute("transform")
+                            val match = svgTranslateRegex.find(transform)
+                            val tx = match?.groupValues?.getOrNull(1)?.toFloatOrNull() ?: 0f
+                            val ty = match?.groupValues?.getOrNull(2)?.toFloatOrNull() ?: 0f
+                            for (p in groupPaths) {
+                                result.add(
+                                    ResolvedLayerDescriptor(
+                                        pathData = p.pathData,
+                                        fillHex = p.fillHex,
+                                        alpha = p.alpha,
+                                        offsetX = tx,
+                                        offsetY = ty,
+                                    ),
+                                )
                             }
                         }
                     }
                 }
             }
-            eventType = parser.next()
+
+            val children = el.childNodes
+            for (i in 0 until children.length) {
+                walk(children.item(i), nextInDefs, nextDefId, nextFill, nextOpacity)
+            }
         }
+
+        walk(doc.documentElement, inDefs = false, currentDefGroupId = null, groupFill = null, groupOpacity = null)
     }
 
     return result
 }
+
+internal fun parseDiceBearSvgLayers(svg: String): List<ResolvedLayer> =
+    parseDiceBearSvgDescriptors(svg).mapNotNull { desc ->
+        val color = parseSvgColor(desc.fillHex) ?: return@mapNotNull null
+        val path =
+            runCatching {
+                PathParser().parsePathString(desc.pathData).toPath().apply {
+                    fillType = PathFillType.EvenOdd
+                }
+            }.getOrNull() ?: return@mapNotNull null
+        ResolvedLayer(
+            path = path,
+            color = color,
+            alpha = desc.alpha,
+            offsetX = desc.offsetX,
+            offsetY = desc.offsetY,
+        )
+    }
 
 private val rgbColorRegex = Regex("""rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)""", RegexOption.IGNORE_CASE)
 

@@ -94,7 +94,7 @@ class AvatarRandomizerTest {
             </svg>
             """.trimIndent()
 
-        val layers = parseDiceBearSvgLayers(svg)
+        val layers = parseDiceBearSvgDescriptors(svg)
         assertEquals(5, layers.size)
 
         // Base head
