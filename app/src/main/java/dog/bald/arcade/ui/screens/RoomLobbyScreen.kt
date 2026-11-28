@@ -80,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -153,9 +154,19 @@ fun RoomLobbyScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val myUid = repo.currentUserId().orEmpty()
+    val lobbyViewModel: RoomLobbyViewModel = viewModel()
+    val lobbyVmState by lobbyViewModel.uiState.collectAsState()
 
-    var room by remember { mutableStateOf(initialRoom) }
-    var messages by remember { mutableStateOf<List<RoomMessageDto>>(emptyList()) }
+    var room by remember {
+        mutableStateOf(lobbyVmState.room?.takeIf { it.id == initialRoom.id } ?: initialRoom)
+    }
+    var messages by remember {
+        mutableStateOf(if (lobbyVmState.room?.id == initialRoom.id) lobbyVmState.messages else emptyList())
+    }
+
+    LaunchedEffect(initialRoom.id) {
+        lobbyViewModel.initIfNeeded(initialRoom)
+    }
     var chatInput by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var matchLaunched by remember { mutableStateOf(false) }
@@ -211,6 +222,12 @@ fun RoomLobbyScreen(
             )
         }
     val latenciesMs by latencyMonitor.latenciesMs.collectAsState()
+
+    LaunchedEffect(room, messages, latenciesMs) {
+        lobbyViewModel.setRoom(room)
+        lobbyViewModel.setMessages(messages)
+        lobbyViewModel.setPeerPings(latenciesMs)
+    }
 
     val isHost = room.hostId == myUid
     val mySlot =

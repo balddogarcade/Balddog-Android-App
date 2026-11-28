@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dog.bald.arcade.R
 import dog.bald.arcade.data.ArcadeRepository
 import dog.bald.arcade.data.ExitSyncCoordinator
@@ -329,24 +330,54 @@ fun MainShellScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val shellViewModel: MainShellViewModel = viewModel()
+    val vmState by shellViewModel.uiState.collectAsState()
     val pagerState =
         rememberPagerState(
             initialPage = MainTab.CATALOG.ordinal,
             pageCount = { MainTab.entries.size },
         )
-    var isInitialLoading by remember { mutableStateOf(true) }
-    var games by remember { mutableStateOf<List<GameDto>>(emptyList()) }
-    var rooms by remember { mutableStateOf<List<RoomDto>>(emptyList()) }
+    var isInitialLoading by remember { mutableStateOf(vmState.isInitialLoading) }
+    var games by remember { mutableStateOf(vmState.games) }
+    var rooms by remember { mutableStateOf(vmState.rooms) }
     var profile by remember(currentUserId) {
-        mutableStateOf(ProfileCache.load(context, currentUserId))
+        mutableStateOf(vmState.profile?.takeIf { it.id == currentUserId } ?: ProfileCache.load(context, currentUserId))
     }
-    var hasLoadedInitialScores by remember(currentUserId) { mutableStateOf(false) }
-    var myHighScores by remember { mutableStateOf<List<MyHighScoreDto>>(emptyList()) }
-    var myMatchHistory by remember { mutableStateOf<List<MatchHistoryDto>>(emptyList()) }
-    var myGameStats by remember { mutableStateOf<List<UserGameStatDto>>(emptyList()) }
-    var myPublicProfile by remember { mutableStateOf<PublicProfileDto?>(null) }
-    var rankingSummaries by remember { mutableStateOf<Map<String, GameRankingSummaryDto>>(emptyMap()) }
-    var myFollowingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var hasLoadedInitialScores by remember(currentUserId) { mutableStateOf(vmState.myHighScores.isNotEmpty()) }
+    var myHighScores by remember { mutableStateOf(vmState.myHighScores) }
+    var myMatchHistory by remember { mutableStateOf(vmState.myMatchHistory) }
+    var myGameStats by remember { mutableStateOf(vmState.myGameStats) }
+    var myPublicProfile by remember { mutableStateOf(vmState.myPublicProfile) }
+    var rankingSummaries by remember { mutableStateOf(vmState.rankingSummaries) }
+    var myFollowingIds by remember { mutableStateOf(vmState.myFollowingIds) }
+
+    LaunchedEffect(
+        isInitialLoading,
+        games,
+        rooms,
+        profile,
+        myHighScores,
+        myMatchHistory,
+        myGameStats,
+        myPublicProfile,
+        rankingSummaries,
+        myFollowingIds,
+    ) {
+        shellViewModel.update {
+            it.copy(
+                isInitialLoading = isInitialLoading,
+                games = games,
+                rooms = rooms,
+                profile = profile,
+                myHighScores = myHighScores,
+                myMatchHistory = myMatchHistory,
+                myGameStats = myGameStats,
+                myPublicProfile = myPublicProfile,
+                rankingSummaries = rankingSummaries,
+                myFollowingIds = myFollowingIds,
+            )
+        }
+    }
     var followerQueue by remember { mutableStateOf<List<FollowerNotificationItem>>(emptyList()) }
     var activeFollowerNotification by remember { mutableStateOf<FollowerNotificationItem?>(null) }
     val notifiedFollowerIds = remember { mutableSetOf<String>() }
@@ -369,7 +400,7 @@ fun MainShellScreen(
     }
 
     LaunchedEffect(currentUserId) {
-        val uid = currentUserId ?: return@LaunchedEffect
+        val uid = currentUserId.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
         runCatching {
             repo.observeNewFollowers(uid).collect { event ->
                 val fid = event.followerId
