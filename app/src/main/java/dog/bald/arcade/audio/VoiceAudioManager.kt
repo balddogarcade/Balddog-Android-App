@@ -276,8 +276,20 @@ class VoiceAudioManager internal constructor(
         }
     }
 
+    private fun canStartCaptureLocked(): Boolean =
+        running.get() && captureWanted.get() && !paused.get() && captureThread?.isAlive != true
+
+    private fun canStartPlaybackLocked(): Boolean =
+        running.get() && playbackWanted.get() && !paused.get() && playbackThread?.isAlive != true
+
+    private fun isCaptureActive(opened: CaptureDevice): Boolean =
+        running.get() && captureWanted.get() && !paused.get() && activeCapture === opened
+
+    private fun isPlaybackActive(opened: PlaybackDevice): Boolean =
+        running.get() && playbackWanted.get() && !paused.get() && activePlayback === opened
+
     private fun ensureCaptureRunningLocked() {
-        if (!running.get() || !captureWanted.get() || paused.get() || captureThread?.isAlive == true) return
+        if (!canStartCaptureLocked()) return
         if (!hasRecordPermission()) return
         captureThread =
             Thread({ runCaptureLoop() }, "balddog-voice-cap").apply {
@@ -286,7 +298,7 @@ class VoiceAudioManager internal constructor(
     }
 
     private fun ensurePlaybackRunningLocked() {
-        if (!running.get() || !playbackWanted.get() || paused.get() || playbackThread?.isAlive == true) return
+        if (!canStartPlaybackLocked()) return
         playbackThread =
             Thread({ runPlaybackLoop() }, "balddog-voice-play").apply {
                 start()
@@ -307,66 +319,122 @@ class VoiceAudioManager internal constructor(
         playbackThread?.interrupt()
     }
 
+    private fun registerOpenedCapture(opened: CaptureDevice): Boolean =
+        synchronized(captureLock) {
+            val canRun = running.get() && captureWanted.get() && !paused.get()
+            val valid = canRun && captureThread === Thread.currentThread()
+            if (valid) {
+                Thread.interrupted()
+                activeCapture = opened
+            }
+            valid
+        }
+
+    private fun readCaptureFrame(
+        opened: CaptureDevice,
+        frameBuf: ShortArray,
+    ): Boolean {
+        var offset = 0
+        while (offset < FRAME_SAMPLES && isCaptureActive(opened)) {
+            val read = opened.readBlocking(frameBuf, offset, FRAME_SAMPLES - offset)
+            if (read <= 0) {
+                if (!isCaptureActive(opened)) return false
+                Thread.sleep(5)
+                return false
+            }
+            offset += read
+        }
+        return offset == FRAME_SAMPLES && isCaptureActive(opened)
+    }
+
+    private fun cleanupCapture(
+        device: CaptureDevice?,
+        canRestart: Boolean,
+    ) {
+        Thread.interrupted()
+        synchronized(captureLock) {
+            if (device != null && activeCapture === device) {
+                activeCapture = null
+            }
+        }
+        device?.let { runCatching { it.release() } }
+        synchronized(captureLock) {
+            if (captureThread === Thread.currentThread()) {
+                captureThread = null
+            }
+            if (canRestart && running.get() && captureWanted.get() && !paused.get()) {
+                ensureCaptureRunningLocked()
+            }
+        }
+    }
+
     private fun runCaptureLoop() {
         var device: CaptureDevice? = null
         var canRestart = false
         try {
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
             val opened = backend.openCapture() ?: return
-            val shouldRun =
-                synchronized(captureLock) {
-                    if (!running.get() || !captureWanted.get() || paused.get() || captureThread !== Thread.currentThread()) {
-                        canRestart = true
-                        false
-                    } else {
-                        Thread.interrupted()
-                        device = opened
-                        activeCapture = opened
-                        true
-                    }
-                }
-            if (!shouldRun) {
+            if (!registerOpenedCapture(opened)) {
+                canRestart = true
                 runCatching { opened.release() }
                 return
             }
-
+            device = opened
             opened.startRecording()
             canRestart = true
             val frameBuf = ShortArray(FRAME_SAMPLES)
-            while (running.get() && captureWanted.get() && !paused.get() && activeCapture === opened) {
-                var offset = 0
-                while (offset < FRAME_SAMPLES && running.get() && captureWanted.get() && !paused.get() && activeCapture === opened) {
-                    val read = opened.readBlocking(frameBuf, offset, FRAME_SAMPLES - offset)
-                    if (read <= 0) {
-                        if (!running.get() || !captureWanted.get() || paused.get() || activeCapture !== opened) break
-                        Thread.sleep(5)
-                        break
-                    }
-                    offset += read
-                }
-                if (offset == FRAME_SAMPLES && running.get() && captureWanted.get() && !paused.get() && activeCapture === opened) {
+            while (isCaptureActive(opened)) {
+                if (readCaptureFrame(opened, frameBuf)) {
                     onCapturePcm(frameBuf.copyOf())
                 }
             }
         } catch (_: Throwable) {
             // Ignorar interrupciones limpias al cerrar
         } finally {
-            Thread.interrupted()
-            synchronized(captureLock) {
-                if (device != null && activeCapture === device) {
-                    activeCapture = null
-                }
+            cleanupCapture(device, canRestart)
+        }
+    }
+
+    private fun registerOpenedPlayback(opened: PlaybackDevice): Boolean =
+        synchronized(playbackLock) {
+            val canRun = running.get() && playbackWanted.get() && !paused.get()
+            val valid = canRun && playbackThread === Thread.currentThread()
+            if (valid) {
+                Thread.interrupted()
+                activePlayback = opened
             }
-            device?.let { d ->
-                runCatching { d.release() }
+            valid
+        }
+
+    private fun pumpPlaybackStep(opened: PlaybackDevice) {
+        val pcm = onPullPlaybackPcm(FRAME_SAMPLES)
+        if (pcm.isEmpty()) {
+            if (isPlaybackActive(opened)) Thread.sleep(15)
+            return
+        }
+        val written = opened.writeBlocking(pcm, 0, pcm.size)
+        if (written <= 0 && isPlaybackActive(opened)) {
+            Thread.sleep(10)
+        }
+    }
+
+    private fun cleanupPlayback(
+        device: PlaybackDevice?,
+        canRestart: Boolean,
+    ) {
+        Thread.interrupted()
+        synchronized(playbackLock) {
+            if (device != null && activePlayback === device) {
+                activePlayback = null
             }
-            synchronized(captureLock) {
-                if (captureThread === Thread.currentThread()) {
-                    captureThread = null
-                }
-                if (canRestart && running.get() && captureWanted.get() && !paused.get()) {
-                    ensureCaptureRunningLocked()
-                }
+        }
+        device?.let { runCatching { it.release() } }
+        synchronized(playbackLock) {
+            if (playbackThread === Thread.currentThread()) {
+                playbackThread = null
+            }
+            if (canRestart && running.get() && playbackWanted.get() && !paused.get()) {
+                ensurePlaybackRunningLocked()
             }
         }
     }
@@ -377,58 +445,21 @@ class VoiceAudioManager internal constructor(
         try {
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
             val opened = backend.openPlayback() ?: return
-            val shouldRun =
-                synchronized(playbackLock) {
-                    if (!running.get() || !playbackWanted.get() || paused.get() || playbackThread !== Thread.currentThread()) {
-                        canRestart = true
-                        false
-                    } else {
-                        Thread.interrupted()
-                        device = opened
-                        activePlayback = opened
-                        true
-                    }
-                }
-            if (!shouldRun) {
+            if (!registerOpenedPlayback(opened)) {
+                canRestart = true
                 runCatching { opened.release() }
                 return
             }
-
+            device = opened
             opened.play()
             canRestart = true
-            while (running.get() && playbackWanted.get() && !paused.get() && activePlayback === opened) {
-                val pcm = onPullPlaybackPcm(FRAME_SAMPLES)
-                if (pcm.isNotEmpty()) {
-                    val written = opened.writeBlocking(pcm, 0, pcm.size)
-                    if (written <= 0) {
-                        if (!running.get() || !playbackWanted.get() || paused.get() || activePlayback !== opened) break
-                        Thread.sleep(10)
-                    }
-                } else {
-                    if (!running.get() || !playbackWanted.get() || paused.get() || activePlayback !== opened) break
-                    Thread.sleep(15)
-                }
+            while (isPlaybackActive(opened)) {
+                pumpPlaybackStep(opened)
             }
         } catch (_: Throwable) {
             // Ignorar al detener
         } finally {
-            Thread.interrupted()
-            synchronized(playbackLock) {
-                if (device != null && activePlayback === device) {
-                    activePlayback = null
-                }
-            }
-            device?.let { d ->
-                runCatching { d.release() }
-            }
-            synchronized(playbackLock) {
-                if (playbackThread === Thread.currentThread()) {
-                    playbackThread = null
-                }
-                if (canRestart && running.get() && playbackWanted.get() && !paused.get()) {
-                    ensurePlaybackRunningLocked()
-                }
-            }
+            cleanupPlayback(device, canRestart)
         }
     }
 

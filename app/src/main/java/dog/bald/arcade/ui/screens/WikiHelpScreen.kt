@@ -72,9 +72,12 @@ private val wikiSections =
             summary = "Cómo descargar juegos y empezar a jugar en segundos.",
             bullets =
                 listOf(
-                    "En la pestaña Catálogo verás todos los juegos curados con soporte de sistema (CPS-1, CPS-2, Neo Geo, Konami, etc.).",
-                    "Toca DESCARGAR (o JUGAR directo desde Rankings) para bajar la ROM y su BIOS requerida desde IPFS con verificación SHA-256.",
-                    "Puedes liberar espacio en cualquier momento tocando el ícono de papelera en la tarjeta del juego o desde Perfil → Limpiar Caché.",
+                    "En la pestaña Catálogo verás todos los juegos curados con soporte de sistema " +
+                        "(CPS-1, CPS-2, Neo Geo, Konami, etc.).",
+                    "Toca DESCARGAR (o JUGAR directo desde Rankings) para bajar la ROM y su BIOS " +
+                        "requerida desde IPFS con verificación SHA-256.",
+                    "Puedes liberar espacio en cualquier momento tocando el ícono de papelera en " +
+                        "la tarjeta del juego o desde Perfil → Limpiar Caché.",
                 ),
         ),
         WikiSection(
@@ -83,9 +86,12 @@ private val wikiSections =
             summary = "Cómo entrar al leaderboard oficial con partidas de 1 crédito.",
             bullets =
                 listOf(
-                    "Solo las partidas en solitario con 1 crédito (1CC) y modo Hardcore (sin Save States ni trucos) envían puntaje al ranking oficial.",
-                    "Al finalizar tu partida se guarda automáticamente un replay determinista que puede ser auditado y reproducido por otros jugadores.",
-                    "En la vista individual de cada juego puedes alternar entre Top 1CC y Tiempo Jugado, y filtrar por TODOS o SIGUIENDO.",
+                    "Solo las partidas en solitario con 1 crédito (1CC) y modo Hardcore (sin Save " +
+                        "States ni trucos) envían puntaje al ranking oficial.",
+                    "Al finalizar tu partida se guarda automáticamente un replay determinista que " +
+                        "puede ser auditado y reproducido por otros jugadores.",
+                    "En la vista individual de cada juego puedes alternar entre Top 1CC y Tiempo " +
+                        "Jugado, y filtrar por TODOS o SIGUIENDO.",
                 ),
         ),
         WikiSection(
@@ -94,10 +100,14 @@ private val wikiSections =
             summary = "Fórmula del Ranking Global, desempates y progresión.",
             bullets =
                 listOf(
-                    "Puntos Globales por cada juego con ranking activo: #1 = 100 pts, #2 = 75 pts, #3 = 50 pts, #4–#10 = 25 pts, 1CC (#11+) = 10 pts.",
-                    "Desempate Global: a igualdad de puntos gana quien tenga menor tiempo total acumulado. En un juego: menor tiempo en ese juego, luego fecha más antigua.",
-                    "Rangos Arcade: Novato (0+) → Retador (150+) → Luchador (450+) → Maestro (900+) → Gran Maestro (1,500+) → Leyenda (2,000+).",
-                    "Medallas: Rey del Arcade (#1), Podio (Top 3), 1CC Master, Replay Verificado, Veterano (25h/100h/250h) y Anfitrión Netplay (25/100/250 salas).",
+                    "Puntos Globales por cada juego con ranking activo: #1 = 100 pts, #2 = 75 pts, " +
+                        "#3 = 50 pts, #4–#10 = 25 pts, 1CC (#11+) = 10 pts.",
+                    "Desempate Global: a igualdad de puntos gana quien tenga menor tiempo total " +
+                        "acumulado. En un juego: menor tiempo en ese juego, luego fecha más antigua.",
+                    "Rangos Arcade: Novato (0+) → Retador (150+) → Luchador (450+) → " +
+                        "Maestro (900+) → Gran Maestro (1,500+) → Leyenda (2,000+).",
+                    "Medallas: Rey del Arcade (#1), Podio (Top 3), 1CC Master, Replay Verificado, " +
+                        "Veterano (25h/100h/250h) y Anfitrión Netplay (25/100/250 salas).",
                 ),
         ),
         WikiSection(
@@ -106,9 +116,12 @@ private val wikiSections =
             summary = "Juega cooperativo o arcade en línea y red local.",
             bullets =
                 listOf(
-                    "En la pestaña Salas puedes crear una sala Online o LAN, o unirte a una existente con su código.",
-                    "Las salas creadas por jugadores que sigues muestran la etiqueta [SIGUIENDO] y puedes filtrarlas arriba.",
-                    "Dentro del lobby puedes tocar cualquier jugador ocupado o mensaje del chat para ver su Perfil Público y seguirlo sin salir de la sala.",
+                    "En la pestaña Salas puedes crear una sala Online o LAN, o unirte a una " +
+                        "existente con su código.",
+                    "Las salas creadas por jugadores que sigues muestran la etiqueta [SIGUIENDO] y " +
+                        "puedes filtrarlas arriba.",
+                    "Dentro del lobby puedes tocar cualquier jugador ocupado o mensaje del chat " +
+                        "para ver su Perfil Público y seguirlo sin salir de la sala.",
                 ),
         ),
         WikiSection(
@@ -117,9 +130,13 @@ private val wikiSections =
             summary = "Personalización, redes sociales, seguidores y gamepad.",
             bullets =
                 listOf(
-                    "Usa botones táctiles configurables en pantalla o conecta cualquier Gamepad Bluetooth/USB (se detecta automáticamente).",
-                    "En Perfil → EDITAR PERFIL puedes cambiar tu username, bio, país, generar un avatar pixel-art aleatorio y agregar tus redes sociales (URLs https:// o tag de Discord).",
-                    "El toggle 'Perfil privado' oculta tus redes, tiempo total e historial reciente en tu perfil público, manteniendo visibles tus récords 1CC y medallas.",
+                    "Usa botones táctiles configurables en pantalla o conecta cualquier Gamepad " +
+                        "Bluetooth/USB (se detecta automáticamente).",
+                    "En Perfil → EDITAR PERFIL puedes cambiar tu username, bio, país, generar un " +
+                        "avatar pixel-art aleatorio y agregar tus redes sociales " +
+                        "(URLs https:// o tag de Discord).",
+                    "El toggle 'Perfil privado' oculta tus redes, tiempo total e historial " +
+                        "reciente en tu perfil público, manteniendo visibles tus récords 1CC y medallas.",
                 ),
         ),
         WikiSection(

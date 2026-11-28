@@ -244,9 +244,10 @@ fun ProfileHeroCard(
             }
         }
 
-        if (!profile?.bio.isNullOrBlank()) {
+        val bioText = profile?.bio?.takeIf { it.isNotBlank() }
+        if (bioText != null) {
             Text(
-                text = profile?.bio.orEmpty(),
+                text = bioText,
                 color = SilverGray,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,

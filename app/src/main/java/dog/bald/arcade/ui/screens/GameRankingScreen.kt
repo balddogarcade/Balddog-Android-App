@@ -486,11 +486,11 @@ fun GameRankingScreen(
                                 )
                                 if (mode == "1cc" && !entry.replayPath.isNullOrBlank()) {
                                     if (!entry.id.isNullOrBlank()) {
-                                        val clipboardManager = LocalClipboardManager.current
                                         val context = LocalContext.current
                                         IconButton(
                                             onClick = {
-                                                clipboardManager.setText(AnnotatedString("https://bald.dog/replays/${entry.id}"))
+                                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                cm.setPrimaryClip(android.content.ClipData.newPlainText("replay_url", "https://bald.dog/replays/${entry.id}"))
                                                 Toast.makeText(context, "Enlace de repetición copiado", Toast.LENGTH_SHORT).show()
                                             },
                                             modifier = Modifier.size(32.dp),
