@@ -23,7 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed QR/deep-link room joins (`https://bald.dog/room/<room_id>`) failing with `"The coroutine was canceled because it left the composition"` and leaving the user on the Catalog tab by launching the room lookup/join inside `MainShellScreen`'s composition `scope`, rethrowing `CancellationException`, reusing the preloaded `RoomDto` in `enterMatchedRoom`, and surfacing failures via `deepLinkErrorDialog`.
 
 ### Changed
+- Unified all standalone HTTP clients (`ArcadeRepository`, `TurnCredentialsManager`, `IpfsRomManager`, `AppUpdateManager`, `RemoteImageCache`, `DiceBearPixelArt`) onto a shared `NetworkClientProvider` `OkHttpClient` connection pool and switched `TurnCredentialsManager` payloads to `kotlinx.serialization` `buildJsonObject`.
+- Bounded `DiceBearPixelArt` memory/bitmap caches with `LruCache`, converted `RemoteImageCache` to bounded disk streaming with `inFlightLocks` cleanup, encrypted `ProfileCache` via `EncryptedSharedPreferences`, and added automatic startup cleanup of stale APKs in `cacheDir/updates/`.
+- Eliminated 60 FPS CPU framebuffer copies (`LastFrameBuffer`) in `balddog-core` in favor of on-demand `LibretroCore::with_last_frame()` screenshot capture, and added direct JNI `NativeSurfaceBridge.setInputNative()` for low-overhead input delivery.
+- Replaced 2-second REST room polling in `GameActivity` with `ArcadeRepository.observeRoomClosed()` via Supabase Realtime (`050_ensure_rooms_realtime_and_indexes.sql`) and deduplicated `setAudioDucking()` calls.
+- Introduced `ArcadeRepository.getInstance()` singleton, `ProfileViewModel`, `MainShellViewModel`, and `RoomLobbyViewModel` (`lifecycle-viewmodel-compose`), and enabled `useLegacyPackaging = false` after verifying ≥16 KB ELF alignment across all packaged `.so` libraries including JNA `libjnidispatch.so`.
 - Replaced the external YouTube browser intent in `GameDetailScreen` with an in-app 16:9 embedded player dialog (`YouTubeEmbedPlayerDialog` using `youtube-nocookie.com/embed`) with automatic `WebView` cleanup on dismiss and a secondary "Abrir en YouTube" fallback button.
+
+### Security
+- Added APK signing certificate SHA-256 verification and anti-downgrade `versionCode` checks in `AppUpdateManager.installApk()`, enforced strict HTTPS-only URLs in `RemoteImageCache`, scoped `@Serializable` ProGuard rules to `dog.bald.arcade.**`, and extended `ErrorUtils.toUserMessage()` token redaction (`x-apikey`, OAuth tokens).
 
 ## [0.5.0] - 2026-11-27
 

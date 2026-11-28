@@ -37,7 +37,7 @@ Native **bald.dog ARCADE** client for Android (`arm64-v8a`). It combines a moder
   - Customizable touch overlay (`ArcadeTouchOverlay`, `TouchLayoutPrefs`) and in-game quick menu (`InGameQuickMenu`).
 - **Authentication & Security**:
   - Email sign-in with **Supabase Auth** (registered accounts only; guest/anonymous login prohibited).
-  - Encrypted token storage via `androidx.security:security-crypto` with automatic Keystore corruption recovery.
+  - Encrypted session and profile cache storage (`EncryptedSharedPreferences` via `androidx.security:security-crypto` with Android Keystore recovery), shared `NetworkClientProvider` HTTP/2 pool, and OTA APK signature/anti-downgrade verification.
 - **CI Security & Code Quality**:
   - Automated security auditing with **Gitleaks**, **cargo-audit**, **cargo-deny**, **Trivy**, **OpenSSF Scorecard**, and **CodeQL** (`.github/workflows/security.yml`).
   - Automated code quality checks with **rustfmt**, **Clippy**, **Detekt**, **ktlint**, **JetBrains Qodana**, and **SonarCloud** (`.github/workflows/quality.yml`). See [docs/CI_QUALITY_AND_SECURITY.md](docs/CI_QUALITY_AND_SECURITY.md).

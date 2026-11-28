@@ -41,6 +41,9 @@ Ubicado en `app/src/main/java/dog/bald/arcade/data/AppUpdateManager.kt` e integr
   - Descarga `app-release.apk` en `cacheDir/updates/` reportando progreso en tiempo real (`Downloading(progress, downloadedBytes, totalBytes)`).
   - Descarga `app-release.apk.sha256`, calcula el `SHA-256` local del APK y **aborta eliminando el archivo temporal si no coinciden**.
 - **Instalación:**
+  - Verifica firma del certificado (`GET_SIGNING_CERTIFICATES` / SHA-256 coincidente con la app instalada), `packageName` y control anti-downgrade (`longVersionCode >= BuildConfig.VERSION_CODE`) antes de instalar.
+  - Limpia automáticamente APKs obsoletos y `.tmp` en `cacheDir/updates/` al iniciar `BalddogApplication` (`cleanupStaleUpdateApks`).
+  - Se gestiona desde `ProfileViewModel` (`viewModelScope`) para que las descargas OTA no se cancelen al cambiar de pestaña.
   - Verifica `packageManager.canRequestPackageInstalls()`. Si falta el permiso, abre `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`.
   - Expone el APK mediante `FileProvider` (`${applicationId}.fileprovider` + `res/xml/file_paths.xml`) y lanza `Intent.ACTION_VIEW` con `FLAG_GRANT_READ_URI_PERMISSION`.
 

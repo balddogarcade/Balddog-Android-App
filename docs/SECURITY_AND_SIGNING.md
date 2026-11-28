@@ -53,3 +53,11 @@ El workflow sube `app-release.apk` a VirusTotal y adjunta el enlace `https://www
 
 - El keystore local reside en `.cache/balddog-release.keystore` (ignorado por Git) y sus credenciales (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) están respaldadas en `local.properties` (ignorado por Git).
 - Al rotar el keystore, se deben actualizar los 4 Secrets en GitHub Actions (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) y la huella SHA-256 en `Balddog-Main-Webpage/public/.well-known/assetlinks.json` (actual: `45:4F:DE:27:03:83:76:78:D6:68:1B:00:10:CD:80:A2:9D:1A:DD:08:C8:5A:94:86:B6:46:D3:FE:7C:09:7A:0B`).
+
+---
+
+## 5. Endurecimiento Local y de Red
+
+- **Almacenamiento cifrado:** Tanto la sesión de Supabase (`EncryptedSessionManager`) como la caché de perfil (`ProfileCache`) utilizan `EncryptedSharedPreferences` respaldado por Android Keystore (`MasterKey` AES256-GCM).
+- **HTTPS estricto y saneamiento de errores:** `RemoteImageCache` rechaza URLs no HTTPS (`NetworkClientProvider.isHttpsUrl`), `TurnCredentialsManager` serializa payloads con `buildJsonObject` y `ErrorUtils.toUserMessage()` redacta `Bearer`, `apikey`, `x-apikey` y tokens OAuth.
+- **Verificación OTA y R8:** `AppUpdateManager.installApk()` valida SHA-256 del APK, certificado firmante coincidente y anti-downgrade; `app/proguard-rules.pro` acota la preservación de `@Serializable` a `dog.bald.arcade.**`.

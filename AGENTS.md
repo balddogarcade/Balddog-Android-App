@@ -323,8 +323,9 @@ Al modificar workflows de CI, dependencias Gradle/Rust o código Kotlin/Rust:
 1. **Toolchain Android (Gradle 9.9.2 + AGP 9.5.3):**
    - AGP 9 usa **built-in Kotlin**: **NUNCA** agregues `id("org.jetbrains.kotlin.android")` ni bloques `kotlinOptions {}` en `app/build.gradle.kts`.
    - Mantén los plugins de Kotlin (`compose` y `serialization`) alineados (`2.4.21`) y `compileSdk = 37.2` (`targetSdk = 36`).
-   - `scripts/build-rust.sh` incluye `-C link-arg=-Wl,-z,max-page-size=16384` para alineamiento de páginas de 16 KB.
-   - `app/proguard-rules.pro` mantiene R8 activo sobre `dog.bald.arcade.**` (sin `-keep` global).
+   - `scripts/build-rust.sh` incluye `-C link-arg=-Wl,-z,max-page-size=16384` para alineamiento de páginas de 16 KB, y `app/build.gradle.kts` usa `useLegacyPackaging = false`.
+   - `app/proguard-rules.pro` mantiene R8 activo sobre `dog.bald.arcade.**` (sin `-keep` global y con `@Serializable` acotado a `dog.bald.arcade.**`).
+   - Las llamadas HTTP fuera del SDK de Supabase deben derivarse desde `NetworkClientProvider` (`OkHttpClient` compartido).
    - `app/google-services.json` requiere el cliente `dog.bald.arcade.debug` además de `dog.bald.arcade` para ejecutar `./gradlew testDebugUnitTest` e `installDebug`.
 2. **Invariantes de Seguridad (`.github/workflows/security.yml`):**
    - **OpenSSF Scorecard:** Mantén `permissions: read-all` a nivel global del workflow; `security-events: write` va únicamente en los jobs individuales que suben SARIF.
