@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-28
+
 ### Added
 - Added quick follow `"+"` buttons for non-followed players in `MatchPlayersDialog` (`ProfileComponents`), `RankingsScreen`, and `GameRankingScreen`, wired to `MainShellScreen`'s optimistic `followUserOptimistically` state.
 - Added a follower removal button (`"X"`) in `FollowListScreen` when viewing one's own followers list, backed by `ArcadeRepository.removeFollower` and the new `remove_follower` Supabase RPC (`056_remove_follower_rpc.sql`) to delete entries from `public.user_follows` and refresh profile counters.
@@ -168,7 +170,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - P2P Netplay with GGRS rollback, dual-candidate endpoint resolution, and voice chat.
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
-[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.0
 [0.5.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.5.0
 [0.4.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.4.0
 [0.3.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.3.0
