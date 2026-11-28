@@ -95,6 +95,8 @@ data class RoomSlotInfo(
     val username: String,
     val endpoint: String,
     @SerialName("voice_endpoint") val voiceEndpoint: String? = null,
+    @SerialName("relay_endpoint") val relayEndpoint: String? = null,
+    @SerialName("voice_relay_endpoint") val voiceRelayEndpoint: String? = null,
     val ready: Boolean = false,
     @SerialName("avatar_seed") val avatarSeed: String? = null,
 )

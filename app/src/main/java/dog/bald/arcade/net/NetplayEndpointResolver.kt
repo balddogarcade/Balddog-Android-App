@@ -74,4 +74,22 @@ object NetplayEndpointResolver {
         }
         return false
     }
+
+    /**
+     * Resuelve el endpoint de destino para el túnel TURN:
+     * - Si el par publicó un [relayEndpoint] válido, se usa ese directamente.
+     * - En caso contrario (ej. versión anterior en Wi-Fi), se usa su endpoint público STUN
+     *   como fallback cuando sea público (no privado).
+     */
+    fun resolveTurnTargetEndpoint(
+        relayEndpoint: String?,
+        rawPeerEndpoint: String?,
+    ): String? {
+        val cleanRelay = relayEndpoint?.trim()?.takeIf { it.isNotBlank() }
+        if (cleanRelay != null) {
+            return cleanRelay
+        }
+        val rawPublic = rawPeerEndpoint?.substringBefore('|')?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        return if (!isPrivateEndpoint(rawPublic)) rawPublic else null
+    }
 }

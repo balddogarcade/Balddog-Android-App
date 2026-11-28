@@ -248,6 +248,8 @@ class ArcadeRepository(
         status: String? = null,
         endpoint: String? = null,
         voiceEndpoint: String? = null,
+        relayEndpoint: String? = null,
+        voiceRelayEndpoint: String? = null,
     ): RoomDto {
         val params =
             buildJsonObject {
@@ -258,6 +260,8 @@ class ArcadeRepository(
                 status?.let { put("p_status", it) }
                 endpoint?.let { put("p_endpoint", it) }
                 voiceEndpoint?.let { put("p_voice_endpoint", it) }
+                relayEndpoint?.let { put("p_relay_endpoint", it) }
+                voiceRelayEndpoint?.let { put("p_voice_relay_endpoint", it) }
             }
         return client.postgrest.rpc("update_room_slot", params).decodeAs<RoomDto>()
     }

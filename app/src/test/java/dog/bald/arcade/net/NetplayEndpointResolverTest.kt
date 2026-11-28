@@ -74,4 +74,31 @@ class NetplayEndpointResolverTest {
         assertFalse(NetplayEndpointResolver.isPrivateEndpoint("186.156.23.107:7059"))
         assertFalse(NetplayEndpointResolver.isPrivateEndpoint("186.156.23.107:7059|192.168.0.3:7059"))
     }
+
+    @Test
+    fun resolveTurnTargetEndpoint_prefersExplicitRelayOverPublicEndpoint() {
+        val target = NetplayEndpointResolver.resolveTurnTargetEndpoint(
+            relayEndpoint = "172.68.10.2:49152",
+            rawPeerEndpoint = "186.156.23.107:7059|192.168.0.3:7059"
+        )
+        assertEquals("172.68.10.2:49152", target)
+    }
+
+    @Test
+    fun resolveTurnTargetEndpoint_fallsBackToPublicStunWhenRelayMissing() {
+        val target = NetplayEndpointResolver.resolveTurnTargetEndpoint(
+            relayEndpoint = null,
+            rawPeerEndpoint = "186.156.23.107:7059|192.168.0.3:7059"
+        )
+        assertEquals("186.156.23.107:7059", target)
+    }
+
+    @Test
+    fun resolveTurnTargetEndpoint_returnsNullForPrivateOnlyWithoutRelay() {
+        val target = NetplayEndpointResolver.resolveTurnTargetEndpoint(
+            relayEndpoint = null,
+            rawPeerEndpoint = "192.168.0.3:7059"
+        )
+        assertEquals(null, target)
+    }
 }
