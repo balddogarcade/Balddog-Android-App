@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -259,22 +260,56 @@ fun FollowListScreen(
                                             fontSize = 10.sp,
                                         )
                                     }
-                                } else {
-                                    Button(
-                                        onClick = toggleFollow,
-                                        shape = RectangleShape,
-                                        colors =
-                                            ButtonDefaults.buttonColors(
-                                                containerColor = PureWhite,
-                                                contentColor = PureBlack,
-                                            ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    } else {
+                                        Button(
+                                            onClick = toggleFollow,
+                                            shape = RectangleShape,
+                                            colors =
+                                                ButtonDefaults.buttonColors(
+                                                    containerColor = PureWhite,
+                                                    contentColor = PureBlack,
+                                                ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = "SEGUIR",
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.sp,
+                                            )
+                                        }
+                                    }
+                                if (myUserId == targetUserId && direction == "followers") {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier =
+                                            Modifier
+                                                .size(28.dp)
+                                                .border(1.dp, CharcoalBorder)
+                                                .clickable {
+                                                    val prev = users
+                                                    users = users.filterNot { it.userId == user.userId }
+                                                    scope.launch {
+                                                        val res =
+                                                            runCatching {
+                                                                repo.removeFollower(user.userId)
+                                                            }
+                                                        if (res.isSuccess) {
+                                                            onFollowChanged()
+                                                        } else {
+                                                            users = prev
+                                                            res.exceptionOrNull()?.let {
+                                                                dog.bald.arcade.diagnostics.CrashlyticsHelper.recordNonFatal(it)
+                                                            }
+                                                        }
+                                                    }
+                                                },
                                     ) {
-                                        Text(
-                                            text = "SEGUIR",
-                                            fontFamily = JetBrainsMonoFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Eliminar seguidor",
+                                            tint = MutedGray,
+                                            modifier = Modifier.size(14.dp),
                                         )
                                     }
                                 }

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added a follower removal button (`"X"`) in `FollowListScreen` when viewing one's own followers list, backed by `ArcadeRepository.removeFollower` and the new `remove_follower` Supabase RPC (`056_remove_follower_rpc.sql`) to delete entries from `public.user_follows` and refresh profile counters.
 - Added a quick follow `"+"` badge on the top-right corner of other players' avatars in `RoomLobbyScreen` (`PlayerSlotCard`) when not already following them, plus a real-time `FollowerNotificationBanner` in the bottom-right corner of `MainShellScreen` (via `observeNewFollowers` and `055_realtime_user_follows.sql`) with queue/deduplication, follow-back `"+"` button, profile navigation, and automatic deferral while playing in `GameActivity`.
 - Added a "Ver" button to each match history entry in `ProfileScreen` (`ProfileMatchHistoryRow`) that opens a `MatchPlayersDialog` listing the match participants (`playersJson`) so users can navigate directly to their public profiles (`PublicProfileScreen`).
 - Hybrid P2P + Cloudflare TURN (RFC 5766 UDP) relay fallback for online netplay (`GGRS`) and Opus voice chat to eliminate `SessionState::Synchronizing` timeouts on symmetric CGNAT mobile networks (4G/5G) without affecting Wi-Fi/LAN latency.

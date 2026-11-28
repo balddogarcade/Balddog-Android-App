@@ -850,6 +850,15 @@ class ArcadeRepository(
         client.postgrest.rpc("unfollow_user", params)
     }
 
+    suspend fun removeFollower(followerUserId: String) {
+        if (currentUserId() == null || followerUserId.isBlank()) return
+        val params =
+            buildJsonObject {
+                put("p_follower_id", followerUserId)
+            }
+        client.postgrest.rpc("remove_follower", params)
+    }
+
     suspend fun fetchFollowList(
         userId: String,
         direction: String,
