@@ -63,5 +63,8 @@ fn main() {
 
     client_a.deallocate();
     client_b.deallocate();
-    assert!(received, "No se recibió el paquete loopback por Cloudflare TURN");
+    assert!(
+        received,
+        "No se recibió el paquete loopback por Cloudflare TURN"
+    );
 }

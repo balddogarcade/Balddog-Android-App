@@ -35,6 +35,13 @@ object CrashlyticsHelper {
         }
     }
 
+    fun setNetplayTransportRoute(route: String) {
+        instance()?.apply {
+            setCustomKey("netplay_transport_route", route.ifBlank { "unknown" })
+            log("Netplay transport route=$route")
+        }
+    }
+
     fun log(message: String) {
         instance()?.log(message)
     }

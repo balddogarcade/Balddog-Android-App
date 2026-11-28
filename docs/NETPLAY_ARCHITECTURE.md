@@ -6,11 +6,12 @@ Este documento detalla la arquitectura de red multijugador peer-to-peer (P2P), e
 
 ## 1. Visión General de la Topología
 
-bald.dog ARCADE utiliza una topología **P2P distribuida con señalización centralizada**:
-- **Señalización (Lobby y Emparejamiento):** Supabase (PostgreSQL + Realtime WebSockets) gestiona la creación de salas, estado de preparación (`is_ready`) e intercambio de candidatos de red (`slots_json`).
+bald.dog ARCADE utiliza una topología **P2P híbrida con señalización centralizada y fallback automático a Cloudflare TURN**:
+- **Señalización (Lobby y Emparejamiento):** Supabase (PostgreSQL + Realtime WebSockets) gestiona la creación de salas, estado de preparación (`is_ready`) e intercambio de candidatos de red (`slots_json`, incluyendo `relay_endpoint` y `voice_relay_endpoint` vía migración `054`).
 - **Descubrimiento de IP Pública (STUN):** Servidor STUN estándar de Google (`stun.l.google.com:19302`) para resolver la dirección IP pública y puerto asignado por el router NAT de cada jugador.
-- **Rollback Netplay (Entradas de Juego):** [GGRS](https://github.com/recallsingularity/ggrs) corriendo en el backend nativo en Rust (`rust/balddog-netplay`), enviando paquetes UDP directos de entrada con sincronización de estado y predicción determinista de fotogramas.
-- **Canal de Voz (Baja Latencia):** Audio full-duplex con códec Opus (`rust/balddog-android` y `Oboe`/AAudio) transmitido por sockets UDP independientes.
+- **Fallback TURN para Redes Móviles (CGNAT Simétrico):** Edge Function `turn-credentials` genera credenciales efímeras (`3600s` TTL) de **Cloudflare TURN** (`turn.cloudflare.com:3478` UDP). `HybridNetplaySocket` (y `VoiceSession`) intenta primero UDP P2P directo (0 ms extra en Wi-Fi/LAN) y conmuta `per-peer` a `ChannelData` tras **2.8s** iniciales sin respuesta o **>3.5s** de corte en partida (o auto-promoción simétrica).
+- **Rollback Netplay (Entradas de Juego):** [GGRS](https://github.com/recallsingularity/ggrs) corriendo en el backend nativo en Rust (`rust/balddog-netplay`), enviando paquetes UDP directos o tunelizados transparentemente sin reiniciar la sesión.
+- **Canal de Voz (Baja Latencia):** Audio full-duplex con códec Opus (`rust/balddog-android` y `Oboe`/AAudio) con el mismo patrón híbrido P2P + TURN.
 
 ```mermaid
 flowchart TD

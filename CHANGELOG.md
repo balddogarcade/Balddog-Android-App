@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Hybrid P2P + Cloudflare TURN (RFC 5766 UDP) relay fallback for online netplay (`GGRS`) and Opus voice chat to eliminate `SessionState::Synchronizing` timeouts on symmetric CGNAT mobile networks (4G/5G) without affecting Wi-Fi/LAN latency.
+- Added `turn-credentials` Supabase Edge Function (`3600s` TTL, registered-user JWT validation, optional `room_id` membership check, 15s cooldown) and additive `054_add_relay_endpoint_to_room_slots.sql` migration (`COALESCE` preservation in `update_room_slot`).
+- Added RFC 5766 TURN protocol + non-blocking `TurnClient` (`240s` auto-renewal, `438 Stale Nonce` recovery, `Refresh(0)` cleanup, IPv4-first DNS), `HybridNetplaySocket` (`per-peer` `2.8s` initial fallback, `3.5s` mid-game failover, `t=0` pre-binding, symmetric auto-promotion), and `TurnCredentialsManager` with `RELAY` badges in `RoomLobbyScreen` and `GameActivity` HUD plus Firebase observability.
+
 ### Fixed
 - Fixed 1CC ranking disqualification caused by pressing the `FICHA` button while a ROM is still booting/POSTing or via ultra-short taps: added counterfactual RAM verification (`CoinProbe` in `balddog-core`) that pulses `RETRO_COIN_MASK` for 3 frames plus 2 settle frames and compares `RETRO_MEMORY_SYSTEM_RAM` against a coinless re-simulation so ignored boot coins do not count against 1CC, fixed `ArcadePillButton` touch hit-area ordering in `ArcadeTouchOverlay` with haptic feedback and state-coupled labels (`VERIFICANDO...` / `FICHA · 1CC`), and added an in-game confirmation dialog in `GameActivity` before inserting a second credit in ranked 1CC sessions.
 - Fixed quick-match Player 1 failing to enter the matched room and leaving the room to expire via `close_stale` while Player 2 waited inside: decoupled `enterMatchedRoom` from the cancellable `LaunchedEffect(isMatchmaking, currentUserId)` into `MainShellScreen`'s composition `scope` with an atomic `MatchmakingTransitionGate`, handled queue expiration when `fetchMyMatchmakingRow()` returns `null`, and extended the stale-host grace window from 12.5s to 20.5s in `RoomLobbyScreen` and 20s in `update_room_slot` (`053_harden_matchmaking_room_grace.sql`).

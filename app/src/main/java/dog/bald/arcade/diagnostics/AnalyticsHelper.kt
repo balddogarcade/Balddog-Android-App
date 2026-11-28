@@ -105,6 +105,21 @@ object AnalyticsHelper {
         )
     }
 
+    fun logNetplayTransportRoute(
+        romSlug: String,
+        transportRoute: String,
+        syncDurationSec: Int,
+    ) {
+        logEventMap(
+            "netplay_transport_route",
+            mapOf(
+                "rom_slug" to sanitizeParam(romSlug),
+                "transport_route" to sanitizeParam(transportRoute, "unknown"),
+                "sync_duration_sec" to syncDurationSec.coerceAtLeast(0).toLong(),
+            ),
+        )
+    }
+
     fun logNetplayRoomCreated(
         romSlug: String,
         mode: String = "unknown",

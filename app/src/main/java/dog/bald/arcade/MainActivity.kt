@@ -199,6 +199,7 @@ class MainActivity : ComponentActivity() {
 
                                     val peerHandles = mutableListOf<Int>()
                                     val peerAddrs = arrayListOf<String>()
+                                    val peerRelayAddrs = arrayListOf<String>()
                                     seatedEntries.forEachIndexed { handle, (_, slotInfo) ->
                                         if (handle != myPlayerIndex) {
                                             peerHandles.add(handle)
@@ -208,20 +209,41 @@ class MainActivity : ComponentActivity() {
                                                     myPublicIp,
                                                 )
                                             peerAddrs.add(effectiveEp)
+                                            val relayTarget =
+                                                if (room.mode != "lan") {
+                                                    dog.bald.arcade.net.NetplayEndpointResolver.resolveTurnTargetEndpoint(
+                                                        slotInfo.relayEndpoint,
+                                                        slotInfo.endpoint,
+                                                    ) ?: ""
+                                                } else {
+                                                    ""
+                                                }
+                                            peerRelayAddrs.add(relayTarget)
                                         }
                                     }
 
                                     val voicePeerHandles = mutableListOf<Int>()
                                     val voicePeerAddrs = arrayListOf<String>()
+                                    val voicePeerRelayAddrs = arrayListOf<String>()
                                     seatedEntries.forEachIndexed { handle, (_, slotInfo) ->
                                         if (handle != myPlayerIndex && !slotInfo.voiceEndpoint.isNullOrBlank()) {
                                             voicePeerHandles.add(handle)
                                             val effectiveVoiceEp =
                                                 dog.bald.arcade.net.NetplayEndpointResolver.resolveEffectiveEndpoint(
-                                                    slotInfo.voiceEndpoint!!,
+                                                    slotInfo.voiceEndpoint,
                                                     myPublicIp,
                                                 )
                                             voicePeerAddrs.add(effectiveVoiceEp)
+                                            val voiceRelayTarget =
+                                                if (room.mode != "lan") {
+                                                    dog.bald.arcade.net.NetplayEndpointResolver.resolveTurnTargetEndpoint(
+                                                        slotInfo.voiceRelayEndpoint,
+                                                        slotInfo.voiceEndpoint,
+                                                    ) ?: ""
+                                                } else {
+                                                    ""
+                                                }
+                                            voicePeerRelayAddrs.add(voiceRelayTarget)
                                         }
                                     }
 
@@ -278,6 +300,18 @@ class MainActivity : ComponentActivity() {
                                             putExtra(GameActivity.EXTRA_VOICE_LOCAL_PORT, voiceLocalPort)
                                             putExtra(GameActivity.EXTRA_VOICE_PEER_HANDLES, voicePeerHandles.toIntArray())
                                             putStringArrayListExtra(GameActivity.EXTRA_VOICE_PEER_ADDRS, voicePeerAddrs)
+                                            if (room.mode != "lan") {
+                                                putStringArrayListExtra(GameActivity.EXTRA_PEER_RELAY_ADDRS, peerRelayAddrs)
+                                                putStringArrayListExtra(GameActivity.EXTRA_VOICE_PEER_RELAY_ADDRS, voicePeerRelayAddrs)
+                                                val cachedTurn = dog.bald.arcade.net.TurnCredentialsManager.peekCachedCredentials()
+                                                if (cachedTurn != null) {
+                                                    val (tHost, tPort) = cachedTurn.udpServerHostPort()
+                                                    putExtra(GameActivity.EXTRA_TURN_HOST, tHost)
+                                                    putExtra(GameActivity.EXTRA_TURN_PORT, tPort)
+                                                    putExtra(GameActivity.EXTRA_TURN_USERNAME, cachedTurn.username)
+                                                    putExtra(GameActivity.EXTRA_TURN_PASSWORD, cachedTurn.credential)
+                                                }
+                                            }
                                         }
                                     gameActivityLauncher.launch(intent)
                                 },

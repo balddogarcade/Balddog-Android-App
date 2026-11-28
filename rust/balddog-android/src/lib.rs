@@ -327,7 +327,11 @@ pub fn start_netplay_game(
     }
 
     let mut peers = Vec::with_capacity(peer_addrs.len());
-    for (idx, (h, raw_addr)) in peer_handles.into_iter().zip(peer_addrs.into_iter()).enumerate() {
+    for (idx, (h, raw_addr)) in peer_handles
+        .into_iter()
+        .zip(peer_addrs.into_iter())
+        .enumerate()
+    {
         let addr: SocketAddr = raw_addr.parse().map_err(|e| EngineBridgeError::Core {
             detail: format!("Dirección de par inválida '{raw_addr}': {e}"),
         })?;
@@ -502,7 +506,11 @@ pub fn start_voice_session(
     }
 
     let mut peers = Vec::with_capacity(peer_addrs.len());
-    for (idx, (h, raw_addr)) in peer_handles.into_iter().zip(peer_addrs.into_iter()).enumerate() {
+    for (idx, (h, raw_addr)) in peer_handles
+        .into_iter()
+        .zip(peer_addrs.into_iter())
+        .enumerate()
+    {
         let addr: SocketAddr = raw_addr.parse().map_err(|e| EngineBridgeError::Core {
             detail: format!("Dirección de voz inválida '{raw_addr}': {e}"),
         })?;

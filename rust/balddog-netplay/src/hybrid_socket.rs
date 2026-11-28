@@ -73,7 +73,12 @@ impl PeerRouteState {
 
     #[cfg(test)]
     fn evaluate_failover(&mut self, now: Instant, has_turn: bool) -> bool {
-        self.evaluate_failover_with(now, has_turn, INITIAL_FALLBACK_TIMEOUT, MIDGAME_FAILOVER_TIMEOUT)
+        self.evaluate_failover_with(
+            now,
+            has_turn,
+            INITIAL_FALLBACK_TIMEOUT,
+            MIDGAME_FAILOVER_TIMEOUT,
+        )
     }
 }
 

@@ -71,7 +71,9 @@ fn next_tid() -> [u8; 12] {
 pub fn resolve_turn_server_ipv4_first(host: &str, port: u16) -> Result<SocketAddr, NetplayError> {
     let addrs: Vec<SocketAddr> = (host, port)
         .to_socket_addrs()
-        .map_err(|e| NetplayError::Transport(format!("No se pudo resolver TURN {host}:{port}: {e}")))?
+        .map_err(|e| {
+            NetplayError::Transport(format!("No se pudo resolver TURN {host}:{port}: {e}"))
+        })?
         .collect();
 
     addrs
@@ -309,8 +311,8 @@ impl TurnClient {
 
     /// Mantiene viva la asignación (`Refresh` + `Permission` + `ChannelBind`) cada ~240s sin bloquear.
     pub fn tick_maintenance(&mut self) {
-        let renew_every = Duration::from_secs((self.lifetime_secs / 2).max(60) as u64)
-            .min(RENEW_INTERVAL);
+        let renew_every =
+            Duration::from_secs((self.lifetime_secs / 2).max(60) as u64).min(RENEW_INTERVAL);
         if self.last_renew.elapsed() < renew_every {
             return;
         }

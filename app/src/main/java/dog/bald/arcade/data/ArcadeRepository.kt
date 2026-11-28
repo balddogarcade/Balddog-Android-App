@@ -266,6 +266,12 @@ class ArcadeRepository(
         return client.postgrest.rpc("update_room_slot", params).decodeAs<RoomDto>()
     }
 
+    suspend fun fetchTurnCredentials(roomId: String? = null): dog.bald.arcade.net.TurnCredentials? =
+        dog.bald.arcade.net.TurnCredentialsManager.getOrFetchCredentials(
+            supabaseClient = client,
+            roomId = roomId,
+        )
+
     suspend fun deleteRoom(roomId: String) {
         client.from("rooms").delete {
             filter { eq("id", roomId) }

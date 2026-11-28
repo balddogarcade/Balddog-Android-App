@@ -75,4 +75,14 @@ class AnalyticsHelperTest {
         assertEquals("rep-123", captured[1].second[FirebaseAnalytics.Param.ITEM_ID])
         assertTrue(captured.size == 2)
     }
+
+    @Test
+    fun `logNetplayTransportRoute sanitizes route and clamps duration`() {
+        AnalyticsHelper.logNetplayTransportRoute("mslug", "turn_relay", -2)
+        val (name, params) = captured.first()
+        assertEquals("netplay_transport_route", name)
+        assertEquals("mslug", params["rom_slug"])
+        assertEquals("turn_relay", params["transport_route"])
+        assertEquals(0L, params["sync_duration_sec"])
+    }
 }

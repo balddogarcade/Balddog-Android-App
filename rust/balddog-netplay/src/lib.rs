@@ -95,8 +95,12 @@ pub fn build_p2p_session(
         })
         .collect();
 
-    let socket =
-        HybridNetplaySocket::bind(cfg.local_port, &targets, cfg.turn_client, cfg.using_turn_flag)?;
+    let socket = HybridNetplaySocket::bind(
+        cfg.local_port,
+        &targets,
+        cfg.turn_client,
+        cfg.using_turn_flag,
+    )?;
 
     let mut builder = SessionBuilder::<ArcadeGgrsConfig>::new()
         .with_num_players(cfg.num_players)

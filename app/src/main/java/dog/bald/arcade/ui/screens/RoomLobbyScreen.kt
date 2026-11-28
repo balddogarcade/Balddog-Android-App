@@ -259,6 +259,48 @@ fun RoomLobbyScreen(
         }
     }
 
+    LaunchedEffect(room.id, isOnlineRoom, mySlot, room.status) {
+        val slot = mySlot ?: return@LaunchedEffect
+        if (!isOnlineRoom || room.status != "waiting") return@LaunchedEffect
+        val existingRelay = room.slotsJson[slot.toString()]?.relayEndpoint
+        if (!existingRelay.isNullOrBlank()) return@LaunchedEffect
+
+        val creds = repo.fetchTurnCredentials(room.id) ?: return@LaunchedEffect
+
+        val (turnHost, turnPort) = creds.udpServerHostPort()
+        val allocated =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    uniffi.balddog_android.allocateTurnRelays(
+                        turnHost = turnHost,
+                        turnPort = turnPort.toUShort(),
+                        username = creds.username,
+                        password = creds.credential,
+                    )
+                }.getOrNull()
+            } ?: return@LaunchedEffect
+
+        runCatching {
+            val updated =
+                repo.updateRoomSlot(
+                    roomId = room.id,
+                    action = "claim",
+                    slotIndex = slot,
+                    relayEndpoint = allocated.gameRelayEndpoint,
+                    voiceRelayEndpoint = allocated.voiceRelayEndpoint,
+                )
+            room = updated
+        }
+    }
+
+    DisposableEffect(room.id, isOnlineRoom) {
+        onDispose {
+            if (isOnlineRoom && room.status == "waiting") {
+                uniffi.balddog_android.releaseTurnRelays()
+            }
+        }
+    }
+
     LaunchedEffect(room.slotsJson) {
         latencyMonitor.updatePeers(
             room.slotsJson.values.map { LobbyPeerTarget(userId = it.userId, endpoint = it.endpoint) },
@@ -1328,14 +1370,17 @@ private fun PlayerSlotCard(
                     modifier = Modifier.align(Alignment.CenterStart),
                 )
                 if (occupant != null) {
+                    val hasRelay = isOnlineRoom && !occupant.relayEndpoint.isNullOrBlank()
                     val pingText =
                         when {
                             isMine && !isOnlineRoom -> "LOCAL"
                             pingMs != null -> "$pingMs ms"
+                            hasRelay && !isMine -> "RELAY"
                             else -> "-- ms"
                         }
                     val pingColor =
                         when {
+                            pingMs == null && hasRelay && !isMine -> SilverGray
                             pingMs == null -> MutedGray
                             pingMs <= 80 -> PureWhite
                             pingMs <= 150 -> SilverGray

@@ -85,6 +85,11 @@ object TurnCredentialsManager {
         cached = null
     }
 
+    fun peekCachedCredentials(nowEpochSecs: Long = System.currentTimeMillis() / 1000L): TurnCredentials? {
+        val current = cached ?: return null
+        return if (!current.isNearExpiry(nowEpochSecs)) current else null
+    }
+
     suspend fun getOrFetchCredentials(
         supabaseClient: SupabaseClient,
         roomId: String? = null,

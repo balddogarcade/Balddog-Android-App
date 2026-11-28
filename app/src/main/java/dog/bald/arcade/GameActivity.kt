@@ -162,6 +162,12 @@ class GameActivity : ComponentActivity() {
         const val EXTRA_VOICE_LOCAL_PORT = "voice_local_port"
         const val EXTRA_VOICE_PEER_HANDLES = "voice_peer_handles"
         const val EXTRA_VOICE_PEER_ADDRS = "voice_peer_addrs"
+        const val EXTRA_PEER_RELAY_ADDRS = "peer_relay_addrs"
+        const val EXTRA_VOICE_PEER_RELAY_ADDRS = "voice_peer_relay_addrs"
+        const val EXTRA_TURN_HOST = "turn_host"
+        const val EXTRA_TURN_PORT = "turn_port"
+        const val EXTRA_TURN_USERNAME = "turn_username"
+        const val EXTRA_TURN_PASSWORD = "turn_password"
 
         private val jsonFormat = Json { ignoreUnknownKeys = true }
     }
@@ -180,7 +186,7 @@ class GameActivity : ComponentActivity() {
     private var currentFps by mutableFloatStateOf(0f)
     private var isNetplay by mutableStateOf(false)
     private var netplayPeerAddrs by mutableStateOf<List<String>>(emptyList())
-    private var netplayHud by mutableStateOf(NetplayHudInfo(0u, 0u, false, 0u, false, false))
+    private var netplayHud by mutableStateOf(NetplayHudInfo(0u, 0u, false, 0u, false, false, false))
     private var startupTrace: com.google.firebase.perf.metrics.Trace? = null
     private var netplayEndReason by mutableStateOf<String?>(null)
     private var netplayRoomId: String = ""
@@ -375,11 +381,16 @@ class GameActivity : ComponentActivity() {
                 val rawHandles = intent.getIntArrayExtra(EXTRA_PEER_HANDLES) ?: intArrayOf()
                 val peerHandles = ByteArray(rawHandles.size) { rawHandles[it].toByte() }
                 val peerAddrs = intent.getStringArrayListExtra(EXTRA_PEER_ADDRS) ?: arrayListOf()
+                val peerRelayAddrs = intent.getStringArrayListExtra(EXTRA_PEER_RELAY_ADDRS) ?: arrayListOf()
+                val turnHost = intent.getStringExtra(EXTRA_TURN_HOST)
+                val turnPort = intent.getIntExtra(EXTRA_TURN_PORT, 3478).coerceIn(0, 65535)
+                val turnUsername = intent.getStringExtra(EXTRA_TURN_USERNAME)
+                val turnPassword = intent.getStringExtra(EXTRA_TURN_PASSWORD)
                 netplayPeerAddrs = peerAddrs
                 val inputDelay = intent.getIntExtra(EXTRA_INPUT_DELAY, 2)
                 logFromAndroid(
                     "INFO",
-                    "startNetplayGame: localPort=$localPort, localHandle=$localHandle, numPlayers=$numPlayers, peerHandles=${peerHandles.toList()}, peerAddrs=$peerAddrs",
+                    "startNetplayGame: localPort=$localPort, localHandle=$localHandle, numPlayers=$numPlayers, peerHandles=${peerHandles.toList()}, peerAddrs=$peerAddrs, hasRelayTargets=${peerRelayAddrs.any { it.isNotBlank() }}",
                 )
                 startNetplayGame(
                     nativeLibDir = applicationInfo.nativeLibraryDir,
@@ -391,12 +402,18 @@ class GameActivity : ComponentActivity() {
                     numPlayers = numPlayers.toUByte(),
                     peerHandles = peerHandles,
                     peerAddrs = peerAddrs,
+                    peerRelayAddrs = peerRelayAddrs,
+                    turnHost = turnHost,
+                    turnPort = turnPort.toUShort(),
+                    turnUsername = turnUsername,
+                    turnPassword = turnPassword,
                     inputDelay = inputDelay.toUByte(),
                 )
                 val voiceLocalPort = intent.getIntExtra(EXTRA_VOICE_LOCAL_PORT, localPort + 1000)
                 val rawVoiceHandles = intent.getIntArrayExtra(EXTRA_VOICE_PEER_HANDLES) ?: intArrayOf()
                 val voicePeerHandles = ByteArray(rawVoiceHandles.size) { rawVoiceHandles[it].toByte() }
                 val voicePeerAddrs = intent.getStringArrayListExtra(EXTRA_VOICE_PEER_ADDRS) ?: arrayListOf()
+                val voicePeerRelayAddrs = intent.getStringArrayListExtra(EXTRA_VOICE_PEER_RELAY_ADDRS) ?: arrayListOf()
                 runCatching {
                     startVoiceSession(
                         localPort = voiceLocalPort.toUShort(),
@@ -404,6 +421,11 @@ class GameActivity : ComponentActivity() {
                         localPlayerHandle = localHandle.toUByte(),
                         peerHandles = voicePeerHandles,
                         peerAddrs = voicePeerAddrs,
+                        peerRelayAddrs = voicePeerRelayAddrs,
+                        turnHost = turnHost,
+                        turnPort = turnPort.toUShort(),
+                        turnUsername = turnUsername,
+                        turnPassword = turnPassword,
                     )
                     setVoiceControls(
                         micEnabled = false,
@@ -462,12 +484,32 @@ class GameActivity : ComponentActivity() {
                             netplayHud = getNetplayHudStats()
                             if (netplayHud.synchronized || netplayHud.pingMs > 0u) {
                                 if (!netplaySynchronized) {
-                                    logFromAndroid("INFO", "Netplay sincronizado exitosamente! Ping=${netplayHud.pingMs}ms")
+                                    val routeLabel =
+                                        when {
+                                            netplayHud.usingTurnRelay -> "turn_relay"
+                                            crashNetplayMode == "lan" -> "direct_lan"
+                                            else -> "direct_wan"
+                                        }
+                                    logFromAndroid(
+                                        "INFO",
+                                        "Netplay sincronizado exitosamente! Ping=${netplayHud.pingMs}ms route=$routeLabel",
+                                    )
                                     CrashlyticsHelper.setNetplayState("running", netplayRoomId, netplayHud.pingMs)
-                                    CrashlyticsHelper.log("GGRS synchronized ping=${netplayHud.pingMs}ms")
+                                    CrashlyticsHelper.setNetplayTransportRoute(routeLabel)
+                                    CrashlyticsHelper.log("GGRS synchronized ping=${netplayHud.pingMs}ms route=$routeLabel")
+                                    AnalyticsHelper.logNetplayTransportRoute(
+                                        romSlug = romSlug,
+                                        transportRoute = routeLabel,
+                                        syncDurationSec = syncSecondsElapsed,
+                                    )
                                     PerformanceHelper.stopTrace(
                                         netplaySyncTrace,
-                                        mapOf("rom_slug" to gameId, "mode" to crashNetplayMode),
+                                        mapOf(
+                                            "rom_slug" to gameId,
+                                            "mode" to crashNetplayMode,
+                                            "transport_route" to routeLabel,
+                                            "turn_fallback" to netplayHud.usingTurnRelay.toString(),
+                                        ),
                                     )
                                     netplaySyncTrace = null
                                 }
@@ -801,7 +843,8 @@ class GameActivity : ComponentActivity() {
                                                     editLayoutMode -> "GUARDAR LAYOUT"
                                                     isNetplay -> {
                                                         val pingLabel = if (netplayHud.pingMs > 0u) "${netplayHud.pingMs} ms" else "-- ms"
-                                                        "MENU · ${"%.0f".format(currentFps)} FPS · $pingLabel"
+                                                        val relaySuffix = if (netplayHud.usingTurnRelay) " · RELAY" else ""
+                                                        "MENU · ${"%.0f".format(currentFps)} FPS · $pingLabel$relaySuffix"
                                                     }
                                                     else -> "MENU · ${"%.0f".format(currentFps)} FPS"
                                                 },
@@ -997,8 +1040,15 @@ class GameActivity : ComponentActivity() {
                                         strokeWidth = 3.dp,
                                         modifier = Modifier.size(36.dp),
                                     )
+                                    val hasTurnConfigured = !intent.getStringExtra(EXTRA_TURN_USERNAME).isNullOrBlank()
+                                    val syncStatusText =
+                                        if ((syncSecondsElapsed >= 3 && hasTurnConfigured) || netplayHud.usingTurnRelay) {
+                                            "RED MÓVIL DETECTADA — CONECTANDO VÍA CLOUDFLARE TURN (${syncSecondsElapsed}s)..."
+                                        } else {
+                                            "CONECTANDO P2P DIRECTO (${syncSecondsElapsed}s)..."
+                                        }
                                     Text(
-                                        text = "CONECTANDO Y SINCRONIZANDO SALA (${syncSecondsElapsed}s)...",
+                                        text = syncStatusText,
                                         color = PureWhite,
                                         fontFamily = SpaceGroteskFamily,
                                         fontWeight = FontWeight.Bold,
