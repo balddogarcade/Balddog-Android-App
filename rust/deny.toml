@@ -7,6 +7,11 @@ targets = [
 [advisories]
 version = 2
 yanked = "warn"
+ignore = [
+    # bincode 1.3.3 is marked unmaintained (not a security vulnerability) and is
+    # required transitively by ggrs 0.10.2 and uniffi_macros 0.28.3.
+    "RUSTSEC-2025-0141",
+]
 
 [licenses]
 version = 2
