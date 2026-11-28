@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added a "Ver" button to each match history entry in `ProfileScreen` (`ProfileMatchHistoryRow`) that opens a `MatchPlayersDialog` listing the match participants (`playersJson`) so users can navigate directly to their public profiles (`PublicProfileScreen`).
 - Hybrid P2P + Cloudflare TURN (RFC 5766 UDP) relay fallback for online netplay (`GGRS`) and Opus voice chat to eliminate `SessionState::Synchronizing` timeouts on symmetric CGNAT mobile networks (4G/5G) without affecting Wi-Fi/LAN latency.
 - Added `turn-credentials` Supabase Edge Function (`3600s` TTL, registered-user JWT validation, optional `room_id` membership check, 15s cooldown) and additive `054_add_relay_endpoint_to_room_slots.sql` migration (`COALESCE` preservation in `update_room_slot`).
 - Added RFC 5766 TURN protocol + non-blocking `TurnClient` (`240s` auto-renewal, `438 Stale Nonce` recovery, `Refresh(0)` cleanup, IPv4-first DNS), `HybridNetplaySocket` (`per-peer` `2.8s` initial fallback, `3.5s` mid-game failover, `t=0` pre-binding, symmetric auto-promotion), and `TurnCredentialsManager` with `RELAY` badges in `RoomLobbyScreen` and `GameActivity` HUD plus Firebase observability.

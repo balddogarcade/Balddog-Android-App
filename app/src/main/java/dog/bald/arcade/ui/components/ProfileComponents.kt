@@ -1049,6 +1049,7 @@ fun ProfileMatchHistoryRow(
     match: MatchHistoryDto,
     game: GameDto?,
     myUserId: String?,
+    onViewPlayers: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val numberFmt = remember { NumberFormat.getIntegerInstance(Locale.US) }
@@ -1149,7 +1150,130 @@ fun ProfileMatchHistoryRow(
                 )
             }
         }
+
+        if (onViewPlayers != null) {
+            Box(
+                modifier =
+                    Modifier
+                        .border(1.dp, CharcoalBorder, RectangleShape)
+                        .background(ObsidianBlack, RectangleShape)
+                        .clickable(onClick = onViewPlayers)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Ver",
+                    color = PureWhite,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                )
+            }
+        }
     }
+}
+
+@Composable
+fun MatchPlayersDialog(
+    match: MatchHistoryDto,
+    gameTitle: String,
+    myUserId: String?,
+    onSelectPlayer: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val otherPlayers =
+        remember(match.playersJson, myUserId) {
+            match.playersJson.filter { it.userId != myUserId }
+        }
+    val modeLabel =
+        when (match.mode.lowercase()) {
+            "lan" -> "LAN"
+            "online" -> "ONLINE"
+            else -> "SOLO"
+        }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CarbonSurface,
+        shape = RectangleShape,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Jugadores de la partida",
+                    color = PureWhite,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "$gameTitle • $modeLabel",
+                    color = SilverGray,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        text = {
+            if (otherPlayers.isEmpty()) {
+                Text(
+                    text = "Jugaste esta partida en solitario.",
+                    color = SilverGray,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    otherPlayers.forEach { player ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(ObsidianBlack, RectangleShape)
+                                    .border(1.dp, CharcoalBorder, RectangleShape)
+                                    .clickable { onSelectPlayer(player.userId) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = player.username,
+                                    color = PureWhite,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "P${player.slot + 1}",
+                                    color = MutedGray,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Text(
+                                text = "Ver perfil",
+                                color = PureWhite,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Cerrar",
+                    color = PureWhite,
+                    fontFamily = JetBrainsMonoFamily,
+                )
+            }
+        },
+    )
 }
 
 private fun formatMatchDate(iso: String): String {

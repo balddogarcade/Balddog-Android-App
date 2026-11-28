@@ -68,6 +68,7 @@ import dog.bald.arcade.ui.components.ConfirmSignOutDialog
 import dog.bald.arcade.ui.components.EditProfileDialog
 import dog.bald.arcade.ui.components.ProfileActivityRow
 import dog.bald.arcade.ui.components.ProfileHeroCard
+import dog.bald.arcade.ui.components.MatchPlayersDialog
 import dog.bald.arcade.ui.components.ProfileMatchHistoryRow
 import dog.bald.arcade.ui.components.ProfileRecordRow
 import dog.bald.arcade.ui.components.ProfileReplayRow
@@ -120,6 +121,7 @@ fun ProfileScreen(
     publicProfile: dog.bald.arcade.data.PublicProfileDto? = null,
     onOpenFollowers: () -> Unit = {},
     onOpenFollowing: () -> Unit = {},
+    onOpenPublicProfile: (String) -> Unit = {},
     onUpdateProfile: (suspend (String, String?, String?, String, Boolean, dog.bald.arcade.data.SocialLinksDto) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -127,6 +129,7 @@ fun ProfileScreen(
     val context = LocalContext.current
     val updateManager = remember(context) { AppUpdateManager(context.applicationContext) }
     val updateState by updateManager.state.collectAsState()
+    var selectedMatchForPlayers by remember { mutableStateOf<MatchHistoryDto?>(null) }
 
     LaunchedEffect(Unit) {
         if (updateState is AppUpdateState.Idle) {
@@ -324,6 +327,7 @@ fun ProfileScreen(
                             match = match,
                             game = gamesById[match.gameId],
                             myUserId = myUserId,
+                            onViewPlayers = { selectedMatchForPlayers = match },
                         )
                     }
                     if (myMatchHistory.size > 5) {
@@ -850,6 +854,19 @@ fun ProfileScreen(
                 showClearCacheDialog = false
                 onClearCache()
             },
+        )
+    }
+
+    selectedMatchForPlayers?.let { match ->
+        MatchPlayersDialog(
+            match = match,
+            gameTitle = gamesById[match.gameId]?.title ?: match.gameId,
+            myUserId = myUserId,
+            onSelectPlayer = { uid ->
+                selectedMatchForPlayers = null
+                onOpenPublicProfile(uid)
+            },
+            onDismiss = { selectedMatchForPlayers = null },
         )
     }
 

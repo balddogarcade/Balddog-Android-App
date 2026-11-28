@@ -1123,6 +1123,9 @@ fun MainShellScreen(
                                             overlayStack = overlayStack + AppOverlay.FollowList(uid, "following", profile?.username ?: "Tú")
                                         }
                                     },
+                                    onOpenPublicProfile = { uid ->
+                                        overlayStack = overlayStack + AppOverlay.PublicProfile(uid)
+                                    },
                                     onUpdateProfile = { newName, bio, countryCode, newSeed, isPrivate, socialLinks ->
                                         profile = repo.updateMyProfile(newName, bio, countryCode, newSeed, isPrivate, socialLinks)
                                         repo.currentUserId()?.let { uid ->
