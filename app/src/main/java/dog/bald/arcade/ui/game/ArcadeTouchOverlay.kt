@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
@@ -100,19 +105,21 @@ fun ArcadeTouchOverlay(
                 .padding(horizontal = 20.dp, vertical = 16.dp)
                 .alpha(if (editMode) 0.95f else config.opacity),
     ) {
-        // COIN y START arriba a la izquierda
+        // FICHA y START arriba a la izquierda
         Row(
             modifier = Modifier.align(Alignment.TopStart),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             ArcadePillButton(
-                label = "COIN",
+                label = "FICHA",
+                icon = Icons.Filled.MonetizationOn,
                 accent = PureWhite,
                 editMode = editMode,
                 onPressChanged = { updatePill(RetroJoypad.COIN, it) },
             )
             ArcadePillButton(
                 label = "START",
+                icon = Icons.Filled.PlayArrow,
                 accent = SilverGray,
                 editMode = editMode,
                 onPressChanged = { updatePill(RetroJoypad.START, it) },
@@ -447,6 +454,7 @@ private fun computeEightWay(
 @Composable
 private fun ArcadePillButton(
     label: String,
+    icon: ImageVector,
     accent: Color,
     editMode: Boolean,
     onPressChanged: (Boolean) -> Unit,
@@ -482,11 +490,23 @@ private fun ArcadePillButton(
                     },
                 ),
     ) {
-        Text(
-            text = label,
-            color = if (pressed) PureBlack else PureWhite,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-        )
+        val contentColor = if (pressed) PureBlack else PureWhite
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = label,
+                color = contentColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+            )
+        }
     }
 }
