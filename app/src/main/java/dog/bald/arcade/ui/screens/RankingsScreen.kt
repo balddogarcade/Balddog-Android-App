@@ -78,6 +78,9 @@ fun RankingsScreen(
     onOpenPublicProfile: (String) -> Unit,
     onOpenGameRanking: (GameDto) -> Unit,
     onOpenGameDetail: (GameDto) -> Unit,
+    myUserId: String? = null,
+    followingIds: Set<String> = emptySet(),
+    onFollowUser: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedSubTab by remember { mutableIntStateOf(RankingsSubTab.GLOBAL.ordinal) }
@@ -349,6 +352,9 @@ fun RankingsScreen(
                                 onOpenGameRanking = { onOpenGameRanking(game) },
                                 onOpenGameDetail = { onOpenGameDetail(game) },
                                 onOpenUserProfile = onOpenPublicProfile,
+                                myUserId = myUserId,
+                                followingIds = followingIds,
+                                onFollowUser = onFollowUser,
                             )
                         }
                     }
@@ -469,6 +475,9 @@ private fun GameRankingSummaryCard(
     onOpenGameRanking: () -> Unit,
     onOpenGameDetail: () -> Unit,
     onOpenUserProfile: (String) -> Unit,
+    myUserId: String? = null,
+    followingIds: Set<String> = emptySet(),
+    onFollowUser: (String) -> Unit = {},
 ) {
     Column(
         modifier =
@@ -576,6 +585,25 @@ private fun GameRankingSummaryCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        if (item.userId != myUserId && !followingIds.contains(item.userId)) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier =
+                                    Modifier
+                                        .padding(end = 6.dp)
+                                        .size(16.dp)
+                                        .background(PureWhite)
+                                        .clickable { onFollowUser(item.userId) },
+                            ) {
+                                Text(
+                                    text = "+",
+                                    color = ObsidianBlack,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
                         Text(
                             text = numberFmt.format(item.score),
                             color = PureWhite,

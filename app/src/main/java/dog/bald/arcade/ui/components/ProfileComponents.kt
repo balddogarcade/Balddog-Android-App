@@ -1178,6 +1178,8 @@ fun MatchPlayersDialog(
     match: MatchHistoryDto,
     gameTitle: String,
     myUserId: String?,
+    followingIds: Set<String> = emptySet(),
+    onFollowUser: (String) -> Unit = {},
     onSelectPlayer: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1251,6 +1253,25 @@ fun MatchPlayersDialog(
                                     fontFamily = JetBrainsMonoFamily,
                                     fontSize = 10.sp,
                                 )
+                            }
+                            if (!followingIds.contains(player.userId)) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier =
+                                        Modifier
+                                            .padding(end = 8.dp)
+                                            .size(22.dp)
+                                            .background(PureWhite)
+                                            .clickable { onFollowUser(player.userId) },
+                                ) {
+                                    Text(
+                                        text = "+",
+                                        color = ObsidianBlack,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                    )
+                                }
                             }
                             Text(
                                 text = "Ver perfil",

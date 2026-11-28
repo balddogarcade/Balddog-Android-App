@@ -85,6 +85,8 @@ fun GameRankingScreen(
     onBack: () -> Unit,
     onPlayOrDownload: () -> Unit,
     onOpenUserProfile: (String) -> Unit,
+    followingIds: Set<String> = emptySet(),
+    onFollowUser: (String) -> Unit = {},
     onOpenGameDetail: () -> Unit = {},
     replayLaunchState: ReplayLaunchState? = null,
     onWatchReplay: (GameLeaderboardV2EntryDto) -> Unit,
@@ -438,7 +440,27 @@ fun GameRankingScreen(
                                             fontSize = 13.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
                                         )
+                                        if (!isMe && !followingIds.contains(entry.userId)) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier =
+                                                    Modifier
+                                                        .size(18.dp)
+                                                        .background(PureWhite)
+                                                        .clickable { onFollowUser(entry.userId) },
+                                            ) {
+                                                Text(
+                                                    text = "+",
+                                                    color = ObsidianBlack,
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                )
+                                            }
+                                        }
                                     }
                                     Text(
                                         text =

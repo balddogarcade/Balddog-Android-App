@@ -1180,6 +1180,9 @@ fun MainShellScreen(
                                 RankingsScreen(
                                     repo = repo,
                                     games = games,
+                                    myUserId = currentUserId,
+                                    followingIds = myFollowingIds,
+                                    onFollowUser = { uid -> followUserOptimistically(uid, "rankings_screen") },
                                     onOpenPublicProfile = { uid ->
                                         overlayStack = overlayStack + AppOverlay.PublicProfile(uid)
                                     },
@@ -1471,6 +1474,8 @@ fun MainShellScreen(
                             onOpenUserProfile = { uid ->
                                 overlayStack = overlayStack + AppOverlay.PublicProfile(uid)
                             },
+                            followingIds = myFollowingIds,
+                            onFollowUser = { uid -> followUserOptimistically(uid, "game_ranking") },
                             onOpenGameDetail = { openGameDetail(topOverlay.game) },
                             replayLaunchState = replayLaunchState,
                             onWatchReplay = { entry ->

@@ -103,6 +103,8 @@ fun ProfileScreen(
     profile: ProfileDto?,
     userEmail: String?,
     myUserId: String?,
+    followingIds: Set<String> = emptySet(),
+    onFollowUser: (String) -> Unit = {},
     avatarSeed: String?,
     games: List<GameDto>,
     myHighScores: List<MyHighScoreDto>,
@@ -862,6 +864,8 @@ fun ProfileScreen(
             match = match,
             gameTitle = gamesById[match.gameId]?.title ?: match.gameId,
             myUserId = myUserId,
+            followingIds = followingIds,
+            onFollowUser = onFollowUser,
             onSelectPlayer = { uid ->
                 selectedMatchForPlayers = null
                 onOpenPublicProfile(uid)
