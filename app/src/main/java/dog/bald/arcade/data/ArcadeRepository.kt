@@ -663,6 +663,14 @@ class ArcadeRepository(
     }
 
     companion object {
+        @Volatile
+        private var instance: ArcadeRepository? = null
+
+        fun getInstance(context: Context): ArcadeRepository =
+            instance ?: synchronized(this) {
+                instance ?: ArcadeRepository(context.applicationContext).also { instance = it }
+            }
+
         internal fun shouldTriggerWelcomeEmail(profile: ProfileDto?): Boolean = profile != null && !profile.welcomeEmailSent
     }
 

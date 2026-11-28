@@ -573,7 +573,7 @@ class GameActivity : ComponentActivity() {
                 // Vigilar estado de la sala vía Supabase Realtime (con fallback esporádico si cae el canal)
                 LaunchedEffect(isNetplay, netplayRoomId) {
                     if (isNetplay && netplayRoomId.isNotBlank()) {
-                        val repo = ArcadeRepository(applicationContext)
+                        val repo = ArcadeRepository.getInstance(applicationContext)
                         val initial = runCatching { repo.fetchRoomById(netplayRoomId) }.getOrNull()
                         if (initial == null || initial.status == "closed") {
                             netplayEndReason = "El anfitrión se fue de la sala."

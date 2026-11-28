@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dog.bald.arcade.BuildConfig
 import dog.bald.arcade.data.AppUpdateManager
 import dog.bald.arcade.data.AppUpdateState
@@ -129,14 +130,12 @@ fun ProfileScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val updateManager = remember(context) { AppUpdateManager(context.applicationContext) }
-    val updateState by updateManager.state.collectAsState()
+    val profileViewModel: ProfileViewModel = viewModel()
+    val updateState by profileViewModel.updateState.collectAsState()
     var selectedMatchForPlayers by remember { mutableStateOf<MatchHistoryDto?>(null) }
 
     LaunchedEffect(Unit) {
-        if (updateState is AppUpdateState.Idle) {
-            updateManager.checkForUpdates()
-        }
+        profileViewModel.checkForUpdatesIfIdle()
     }
     val cacheMb = cacheBytes / (1024.0 * 1024.0)
     val gamesById = remember(games) { games.associateBy { it.id } }
@@ -669,7 +668,7 @@ fun ProfileScreen(
                             updateState is AppUpdateState.Verifying
 
                     OutlinedButton(
-                        onClick = { scope.launch { updateManager.checkForUpdates() } },
+                        onClick = { profileViewModel.checkForUpdates() },
                         enabled = !isBusy,
                         shape = RectangleShape,
                         border = BorderStroke(1.dp, SteelBorder),
@@ -727,7 +726,7 @@ fun ProfileScreen(
                             )
                         }
                         OutlinedButton(
-                            onClick = { scope.launch { updateManager.downloadAndVerify(st.info) } },
+                            onClick = { profileViewModel.downloadAndVerify(st.info) },
                             shape = RectangleShape,
                             border = BorderStroke(1.dp, ReadyGreenAccent),
                             modifier = Modifier.fillMaxWidth(),
@@ -782,7 +781,7 @@ fun ProfileScreen(
                     }
                     is AppUpdateState.ReadyToInstall -> {
                         OutlinedButton(
-                            onClick = { updateManager.installApk(context, st.file) },
+                            onClick = { profileViewModel.installApk(context, st.file) },
                             shape = RectangleShape,
                             border = BorderStroke(1.dp, ReadyGreenAccent),
                             modifier = Modifier.fillMaxWidth(),

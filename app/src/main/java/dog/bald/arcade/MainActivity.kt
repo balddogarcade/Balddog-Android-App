@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
                 activeHostRoomId = null
                 val appCtx = applicationContext
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    runCatching { ArcadeRepository(appCtx).deleteRoom(roomId) }
+                    runCatching { ArcadeRepository.getInstance(appCtx).deleteRoom(roomId) }
                 }
             }
         }
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        ArcadeRepository(applicationContext).handleAuthDeeplink(intent)
+        ArcadeRepository.getInstance(applicationContext).handleAuthDeeplink(intent)
         dog.bald.arcade.net.MatchmakingPolicy.parseRoomIdFromUri(intent.dataString)?.let { roomId ->
             dog.bald.arcade.diagnostics.CrashlyticsHelper.logDeepLinkEvent("onNewIntent", "roomId=$roomId")
             pendingDeepLinkRoomId = roomId
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
 
-        val repo = ArcadeRepository(applicationContext)
+        val repo = ArcadeRepository.getInstance(applicationContext)
         repo.handleAuthDeeplink(intent)
         dog.bald.arcade.net.MatchmakingPolicy.parseRoomIdFromUri(intent?.dataString)?.let { roomId ->
             dog.bald.arcade.diagnostics.CrashlyticsHelper.logDeepLinkEvent("onCreate", "roomId=$roomId")
