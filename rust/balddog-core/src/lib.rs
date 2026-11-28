@@ -55,8 +55,8 @@ pub struct EngineInfo {
 
 pub fn engine_info(native_lib_dir: &str) -> Result<EngineInfo, CoreError> {
     let fbneo_path = std::path::Path::new(native_lib_dir).join("libfbneo_libretro.so");
-    let fbneo_ready = fbneo_path.exists()
-        || unsafe { libloading::Library::new("libfbneo_libretro.so") }.is_ok();
+    let fbneo_ready =
+        fbneo_path.exists() || unsafe { libloading::Library::new("libfbneo_libretro.so") }.is_ok();
     record_log(
         "INFO",
         &format!(
