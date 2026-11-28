@@ -549,10 +549,15 @@ class GameActivity : ComponentActivity() {
                 // Polling rápido de voz para pulso de micrófono, badge de hablante y ducking
                 LaunchedEffect(isNetplay) {
                     if (isNetplay) {
+                        var lastDucked: Boolean? = null
                         while (true) {
                             voiceHud = getVoiceHudState()
                             val someoneSpeaking = voiceListenEnabled && voiceHud.remoteSpeakingMask.toInt() != 0
-                            setAudioDucking(audioFocusDucked || someoneSpeaking)
+                            val shouldDuck = audioFocusDucked || someoneSpeaking
+                            if (lastDucked != shouldDuck) {
+                                lastDucked = shouldDuck
+                                setAudioDucking(shouldDuck)
+                            }
                             delay(150)
                         }
                     }
@@ -565,17 +570,31 @@ class GameActivity : ComponentActivity() {
                     }
                 }
 
-                // Vigilar estado de la sala en Supabase: si el Host cierra la sala, avisar y desbloquear
+                // Vigilar estado de la sala vía Supabase Realtime (con fallback esporádico si cae el canal)
                 LaunchedEffect(isNetplay, netplayRoomId) {
                     if (isNetplay && netplayRoomId.isNotBlank()) {
                         val repo = ArcadeRepository(applicationContext)
+                        val initial = runCatching { repo.fetchRoomById(netplayRoomId) }.getOrNull()
+                        if (initial == null || initial.status == "closed") {
+                            netplayEndReason = "El anfitrión se fue de la sala."
+                            stopGame()
+                            return@LaunchedEffect
+                        }
+                        runCatching {
+                            repo.observeRoomClosed(netplayRoomId).collect { closed ->
+                                if (closed && netplayEndReason == null) {
+                                    netplayEndReason = "El anfitrión se fue de la sala."
+                                    stopGame()
+                                }
+                            }
+                        }
                         var consecutiveErrors = 0
                         while (netplayEndReason == null) {
-                            delay(2000)
+                            delay(10_000)
                             val result = runCatching { repo.fetchRoomById(netplayRoomId) }
                             if (result.isFailure) {
                                 consecutiveErrors++
-                                if (consecutiveErrors >= 5) {
+                                if (consecutiveErrors >= 3) {
                                     netplayEndReason = "Se perdió la conexión con el servidor de salas."
                                     stopGame()
                                     break

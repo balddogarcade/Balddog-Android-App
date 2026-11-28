@@ -159,6 +159,29 @@ class ArcadeRepository(
                 }
             }.decodeSingleOrNull<RoomDto>()
 
+    suspend fun observeRoomClosed(roomId: String): Flow<Boolean> {
+        val channel = client.realtime.channel("room-watch-$roomId-${UUID.randomUUID()}")
+        val changeFlow =
+            channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "rooms"
+                filter("id", FilterOperator.EQ, roomId)
+            }
+        channel.subscribe()
+        return changeFlow
+            .mapNotNull { action ->
+                when (action) {
+                    is PostgresAction.Delete -> true
+                    is PostgresAction.Update -> {
+                        val dto = runCatching { action.decodeRecord<RoomDto>() }.getOrNull()
+                        if (dto?.status == "closed") true else null
+                    }
+                    else -> null
+                }
+            }.onCompletion {
+                runCatching { channel.unsubscribe() }
+            }
+    }
+
     suspend fun fetchRoomByCodeOrId(codeOrId: String): RoomDto? {
         val clean = codeOrId.trim().removePrefix("#")
         if (clean.isEmpty()) return null
