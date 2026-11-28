@@ -782,6 +782,10 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -811,6 +815,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_balddog_android_fn_func_acknowledge_score_submit(uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_balddog_android_fn_func_allocate_turn_relays(`turnHost`: RustBuffer.ByValue,`turnPort`: Short,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_balddog_android_fn_func_capture_screenshot_png(`destPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_balddog_android_fn_func_discover_public_udp_endpoint(`localPort`: Short,uniffi_out_err: UniffiRustCallStatus, 
@@ -843,6 +849,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_balddog_android_fn_func_push_voice_capture_pcm(`samples`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_balddog_android_fn_func_release_turn_relays(uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_balddog_android_fn_func_restart_replay(uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_balddog_android_fn_func_save_game_state(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -863,11 +871,11 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_balddog_android_fn_func_start_game_with_score(`nativeLibDir`: RustBuffer.ByValue,`romPath`: RustBuffer.ByValue,`systemDir`: RustBuffer.ByValue,`saveDir`: RustBuffer.ByValue,`scoreDef`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_balddog_android_fn_func_start_netplay_game(`nativeLibDir`: RustBuffer.ByValue,`romPath`: RustBuffer.ByValue,`systemDir`: RustBuffer.ByValue,`saveDir`: RustBuffer.ByValue,`localPort`: Short,`localPlayerHandle`: Byte,`numPlayers`: Byte,`peerHandles`: RustBuffer.ByValue,`peerAddrs`: RustBuffer.ByValue,`inputDelay`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_balddog_android_fn_func_start_netplay_game(`nativeLibDir`: RustBuffer.ByValue,`romPath`: RustBuffer.ByValue,`systemDir`: RustBuffer.ByValue,`saveDir`: RustBuffer.ByValue,`localPort`: Short,`localPlayerHandle`: Byte,`numPlayers`: Byte,`peerHandles`: RustBuffer.ByValue,`peerAddrs`: RustBuffer.ByValue,`peerRelayAddrs`: RustBuffer.ByValue,`turnHost`: RustBuffer.ByValue,`turnPort`: Short,`turnUsername`: RustBuffer.ByValue,`turnPassword`: RustBuffer.ByValue,`inputDelay`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_balddog_android_fn_func_start_replay_game(`nativeLibDir`: RustBuffer.ByValue,`romPath`: RustBuffer.ByValue,`systemDir`: RustBuffer.ByValue,`saveDir`: RustBuffer.ByValue,`replayPath`: RustBuffer.ByValue,`scoreDef`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_balddog_android_fn_func_start_voice_session(`localPort`: Short,`roomId`: RustBuffer.ByValue,`localPlayerHandle`: Byte,`peerHandles`: RustBuffer.ByValue,`peerAddrs`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_balddog_android_fn_func_start_voice_session(`localPort`: Short,`roomId`: RustBuffer.ByValue,`localPlayerHandle`: Byte,`peerHandles`: RustBuffer.ByValue,`peerAddrs`: RustBuffer.ByValue,`peerRelayAddrs`: RustBuffer.ByValue,`turnHost`: RustBuffer.ByValue,`turnPort`: Short,`turnUsername`: RustBuffer.ByValue,`turnPassword`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_balddog_android_fn_func_stop_game(uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -987,6 +995,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_balddog_android_checksum_func_acknowledge_score_submit(
     ): Short
+    fun uniffi_balddog_android_checksum_func_allocate_turn_relays(
+    ): Short
     fun uniffi_balddog_android_checksum_func_capture_screenshot_png(
     ): Short
     fun uniffi_balddog_android_checksum_func_discover_public_udp_endpoint(
@@ -1018,6 +1028,8 @@ internal interface UniffiLib : Library {
     fun uniffi_balddog_android_checksum_func_pull_voice_playback_pcm(
     ): Short
     fun uniffi_balddog_android_checksum_func_push_voice_capture_pcm(
+    ): Short
+    fun uniffi_balddog_android_checksum_func_release_turn_relays(
     ): Short
     fun uniffi_balddog_android_checksum_func_restart_replay(
     ): Short
@@ -1073,6 +1085,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_balddog_android_checksum_func_acknowledge_score_submit() != 64277.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_balddog_android_checksum_func_allocate_turn_relays() != 10065.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_balddog_android_checksum_func_capture_screenshot_png() != 24041.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1121,6 +1136,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_balddog_android_checksum_func_push_voice_capture_pcm() != 17803.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_balddog_android_checksum_func_release_turn_relays() != 60200.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_balddog_android_checksum_func_restart_replay() != 65088.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1151,13 +1169,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_balddog_android_checksum_func_start_game_with_score() != 14457.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_balddog_android_checksum_func_start_netplay_game() != 27986.toShort()) {
+    if (lib.uniffi_balddog_android_checksum_func_start_netplay_game() != 37413.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_balddog_android_checksum_func_start_replay_game() != 14665.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_balddog_android_checksum_func_start_voice_session() != 32372.toShort()) {
+    if (lib.uniffi_balddog_android_checksum_func_start_voice_session() != 30334.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_balddog_android_checksum_func_stop_game() != 41624.toShort()) {
@@ -1835,7 +1853,8 @@ data class NetplayHudInfo (
     var `reconnecting`: kotlin.Boolean, 
     var `reconnectSecsLeft`: kotlin.UInt, 
     var `sessionEnded`: kotlin.Boolean, 
-    var `synchronized`: kotlin.Boolean
+    var `synchronized`: kotlin.Boolean, 
+    var `usingTurnRelay`: kotlin.Boolean
 ) {
     
     companion object
@@ -1853,6 +1872,7 @@ public object FfiConverterTypeNetplayHudInfo: FfiConverterRustBuffer<NetplayHudI
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -1862,7 +1882,8 @@ public object FfiConverterTypeNetplayHudInfo: FfiConverterRustBuffer<NetplayHudI
             FfiConverterBoolean.allocationSize(value.`reconnecting`) +
             FfiConverterUInt.allocationSize(value.`reconnectSecsLeft`) +
             FfiConverterBoolean.allocationSize(value.`sessionEnded`) +
-            FfiConverterBoolean.allocationSize(value.`synchronized`)
+            FfiConverterBoolean.allocationSize(value.`synchronized`) +
+            FfiConverterBoolean.allocationSize(value.`usingTurnRelay`)
     )
 
     override fun write(value: NetplayHudInfo, buf: ByteBuffer) {
@@ -1872,6 +1893,7 @@ public object FfiConverterTypeNetplayHudInfo: FfiConverterRustBuffer<NetplayHudI
             FfiConverterUInt.write(value.`reconnectSecsLeft`, buf)
             FfiConverterBoolean.write(value.`sessionEnded`, buf)
             FfiConverterBoolean.write(value.`synchronized`, buf)
+            FfiConverterBoolean.write(value.`usingTurnRelay`, buf)
     }
 }
 
@@ -2064,6 +2086,38 @@ public object FfiConverterTypeScoreHudInfo: FfiConverterRustBuffer<ScoreHudInfo>
             FfiConverterUByte.write(value.`coinsInserted`, buf)
             FfiConverterUInt.write(value.`rejectedCoinSeq`, buf)
             FfiConverterBoolean.write(value.`coinVerifying`, buf)
+    }
+}
+
+
+
+data class TurnRelayEndpoints (
+    var `gameRelayEndpoint`: kotlin.String, 
+    var `voiceRelayEndpoint`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTurnRelayEndpoints: FfiConverterRustBuffer<TurnRelayEndpoints> {
+    override fun read(buf: ByteBuffer): TurnRelayEndpoints {
+        return TurnRelayEndpoints(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TurnRelayEndpoints) = (
+            FfiConverterString.allocationSize(value.`gameRelayEndpoint`) +
+            FfiConverterString.allocationSize(value.`voiceRelayEndpoint`)
+    )
+
+    override fun write(value: TurnRelayEndpoints, buf: ByteBuffer) {
+            FfiConverterString.write(value.`gameRelayEndpoint`, buf)
+            FfiConverterString.write(value.`voiceRelayEndpoint`, buf)
     }
 }
 
@@ -2289,6 +2343,16 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
     
     
 
+    @Throws(EngineBridgeException::class) fun `allocateTurnRelays`(`turnHost`: kotlin.String, `turnPort`: kotlin.UShort, `username`: kotlin.String, `password`: kotlin.String): TurnRelayEndpoints {
+            return FfiConverterTypeTurnRelayEndpoints.lift(
+    uniffiRustCallWithError(EngineBridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_balddog_android_fn_func_allocate_turn_relays(
+        FfiConverterString.lower(`turnHost`),FfiConverterUShort.lower(`turnPort`),FfiConverterString.lower(`username`),FfiConverterString.lower(`password`),_status)
+}
+    )
+    }
+    
+
     @Throws(EngineBridgeException::class) fun `captureScreenshotPng`(`destPath`: kotlin.String)
         = 
     uniffiRustCallWithError(EngineBridgeException) { _status ->
@@ -2433,6 +2497,14 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
 }
     
     
+ fun `releaseTurnRelays`()
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_balddog_android_fn_func_release_turn_relays(
+        _status)
+}
+    
+    
  fun `restartReplay`()
         = 
     uniffiRustCall() { _status ->
@@ -2517,11 +2589,11 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
     
     
 
-    @Throws(EngineBridgeException::class) fun `startNetplayGame`(`nativeLibDir`: kotlin.String, `romPath`: kotlin.String, `systemDir`: kotlin.String, `saveDir`: kotlin.String, `localPort`: kotlin.UShort, `localPlayerHandle`: kotlin.UByte, `numPlayers`: kotlin.UByte, `peerHandles`: kotlin.ByteArray, `peerAddrs`: List<kotlin.String>, `inputDelay`: kotlin.UByte)
+    @Throws(EngineBridgeException::class) fun `startNetplayGame`(`nativeLibDir`: kotlin.String, `romPath`: kotlin.String, `systemDir`: kotlin.String, `saveDir`: kotlin.String, `localPort`: kotlin.UShort, `localPlayerHandle`: kotlin.UByte, `numPlayers`: kotlin.UByte, `peerHandles`: kotlin.ByteArray, `peerAddrs`: List<kotlin.String>, `peerRelayAddrs`: List<kotlin.String>, `turnHost`: kotlin.String?, `turnPort`: kotlin.UShort, `turnUsername`: kotlin.String?, `turnPassword`: kotlin.String?, `inputDelay`: kotlin.UByte)
         = 
     uniffiRustCallWithError(EngineBridgeException) { _status ->
     UniffiLib.INSTANCE.uniffi_balddog_android_fn_func_start_netplay_game(
-        FfiConverterString.lower(`nativeLibDir`),FfiConverterString.lower(`romPath`),FfiConverterString.lower(`systemDir`),FfiConverterString.lower(`saveDir`),FfiConverterUShort.lower(`localPort`),FfiConverterUByte.lower(`localPlayerHandle`),FfiConverterUByte.lower(`numPlayers`),FfiConverterByteArray.lower(`peerHandles`),FfiConverterSequenceString.lower(`peerAddrs`),FfiConverterUByte.lower(`inputDelay`),_status)
+        FfiConverterString.lower(`nativeLibDir`),FfiConverterString.lower(`romPath`),FfiConverterString.lower(`systemDir`),FfiConverterString.lower(`saveDir`),FfiConverterUShort.lower(`localPort`),FfiConverterUByte.lower(`localPlayerHandle`),FfiConverterUByte.lower(`numPlayers`),FfiConverterByteArray.lower(`peerHandles`),FfiConverterSequenceString.lower(`peerAddrs`),FfiConverterSequenceString.lower(`peerRelayAddrs`),FfiConverterOptionalString.lower(`turnHost`),FfiConverterUShort.lower(`turnPort`),FfiConverterOptionalString.lower(`turnUsername`),FfiConverterOptionalString.lower(`turnPassword`),FfiConverterUByte.lower(`inputDelay`),_status)
 }
     
     
@@ -2535,11 +2607,11 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
     
     
 
-    @Throws(EngineBridgeException::class) fun `startVoiceSession`(`localPort`: kotlin.UShort, `roomId`: kotlin.String, `localPlayerHandle`: kotlin.UByte, `peerHandles`: kotlin.ByteArray, `peerAddrs`: List<kotlin.String>)
+    @Throws(EngineBridgeException::class) fun `startVoiceSession`(`localPort`: kotlin.UShort, `roomId`: kotlin.String, `localPlayerHandle`: kotlin.UByte, `peerHandles`: kotlin.ByteArray, `peerAddrs`: List<kotlin.String>, `peerRelayAddrs`: List<kotlin.String>, `turnHost`: kotlin.String?, `turnPort`: kotlin.UShort, `turnUsername`: kotlin.String?, `turnPassword`: kotlin.String?)
         = 
     uniffiRustCallWithError(EngineBridgeException) { _status ->
     UniffiLib.INSTANCE.uniffi_balddog_android_fn_func_start_voice_session(
-        FfiConverterUShort.lower(`localPort`),FfiConverterString.lower(`roomId`),FfiConverterUByte.lower(`localPlayerHandle`),FfiConverterByteArray.lower(`peerHandles`),FfiConverterSequenceString.lower(`peerAddrs`),_status)
+        FfiConverterUShort.lower(`localPort`),FfiConverterString.lower(`roomId`),FfiConverterUByte.lower(`localPlayerHandle`),FfiConverterByteArray.lower(`peerHandles`),FfiConverterSequenceString.lower(`peerAddrs`),FfiConverterSequenceString.lower(`peerRelayAddrs`),FfiConverterOptionalString.lower(`turnHost`),FfiConverterUShort.lower(`turnPort`),FfiConverterOptionalString.lower(`turnUsername`),FfiConverterOptionalString.lower(`turnPassword`),_status)
 }
     
     

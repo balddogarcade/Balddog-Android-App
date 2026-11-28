@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 use opus::{Application, Bitrate, Channels, Decoder, Encoder};
 
+use crate::hybrid_socket::{INITIAL_FALLBACK_TIMEOUT, MIDGAME_FAILOVER_TIMEOUT};
+use crate::turn::TurnClient;
 use crate::NetplayError;
 
 use super::jitter::{JitterBuffer, JitterPop};
@@ -25,14 +27,15 @@ const MAX_PLAYBACK_QUEUE_SAMPLES: usize = VOICE_FRAME_SAMPLES * 5; // 100 ms má
 pub struct VoicePeerEndpoint {
     pub player_handle: u8,
     pub addr: SocketAddr,
+    pub relay_addr: Option<SocketAddr>,
 }
 
-#[derive(Debug, Clone)]
 pub struct VoiceSessionConfig {
     pub local_port: u16,
     pub room_id: String,
     pub local_player_handle: u8,
     pub peers: Vec<VoicePeerEndpoint>,
+    pub turn_client: Option<TurnClient>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -42,8 +45,21 @@ pub struct VoiceHudState {
     pub active_peers: u8,
 }
 
+#[derive(Debug, Clone)]
+struct VoicePeerRoute {
+    player_handle: u8,
+    addr: SocketAddr,
+    relay_addr: Option<SocketAddr>,
+    use_turn: bool,
+}
+
 struct RemotePeerState {
     addr: SocketAddr,
+    relay_addr: Option<SocketAddr>,
+    use_turn: bool,
+    ever_received_direct: bool,
+    last_direct_rx: Instant,
+    created_at: Instant,
     jitter: JitterBuffer,
     decoder: Decoder,
     last_speaking_ms: u64,
@@ -88,7 +104,8 @@ pub struct VoiceSession {
     started_at: Instant,
     running: Arc<AtomicBool>,
     controls: Arc<SharedControls>,
-    peer_addrs: Arc<Mutex<Vec<VoicePeerEndpoint>>>,
+    peer_routes: Arc<Mutex<Vec<VoicePeerRoute>>>,
+    turn_client: Arc<Mutex<Option<TurnClient>>>,
     capture: Mutex<CaptureState>,
     playback_queue: Arc<Mutex<VecDeque<i16>>>,
     thread: Option<JoinHandle<()>>,
@@ -140,8 +157,14 @@ impl VoiceSession {
             Ordering::Relaxed,
         );
 
+        let mut turn_opt = cfg.turn_client;
+        let now = Instant::now();
         let mut remote_peers: HashMap<u8, RemotePeerState> = HashMap::new();
+        let mut initial_routes = Vec::with_capacity(filtered_peers.len());
         for peer in &filtered_peers {
+            if let (Some(ref mut tc), Some(relay)) = (&mut turn_opt, peer.relay_addr) {
+                tc.bind_peer(relay);
+            }
             let decoder = Decoder::new(VOICE_SAMPLE_RATE, Channels::Mono).map_err(|e| {
                 NetplayError::Transport(format!("Error iniciando Opus decoder: {e}"))
             })?;
@@ -149,14 +172,26 @@ impl VoiceSession {
                 peer.player_handle,
                 RemotePeerState {
                     addr: peer.addr,
+                    relay_addr: peer.relay_addr,
+                    use_turn: false,
+                    ever_received_direct: false,
+                    last_direct_rx: now,
+                    created_at: now,
                     jitter: JitterBuffer::default(),
                     decoder,
                     last_speaking_ms: 0,
                 },
             );
+            initial_routes.push(VoicePeerRoute {
+                player_handle: peer.player_handle,
+                addr: peer.addr,
+                relay_addr: peer.relay_addr,
+                use_turn: false,
+            });
         }
 
-        let peer_addrs = Arc::new(Mutex::new(filtered_peers));
+        let peer_routes = Arc::new(Mutex::new(initial_routes));
+        let turn_client = Arc::new(Mutex::new(turn_opt));
         let playback_queue = Arc::new(Mutex::new(VecDeque::with_capacity(
             MAX_PLAYBACK_QUEUE_SAMPLES,
         )));
@@ -166,7 +201,8 @@ impl VoiceSession {
             .map_err(|e| NetplayError::Transport(format!("Error clonando socket voz: {e}")))?;
         let running_rx = Arc::clone(&running);
         let controls_rx = Arc::clone(&controls);
-        let peer_addrs_rx = Arc::clone(&peer_addrs);
+        let peer_routes_rx = Arc::clone(&peer_routes);
+        let turn_client_rx = Arc::clone(&turn_client);
         let playback_rx = Arc::clone(&playback_queue);
         let local_handle = cfg.local_player_handle;
 
@@ -180,7 +216,8 @@ impl VoiceSession {
                     started_at,
                     running_rx,
                     controls_rx,
-                    peer_addrs_rx,
+                    peer_routes_rx,
+                    turn_client_rx,
                     remote_peers,
                     playback_rx,
                 );
@@ -194,7 +231,8 @@ impl VoiceSession {
             started_at,
             running,
             controls,
-            peer_addrs,
+            peer_routes,
+            turn_client,
             capture: Mutex::new(CaptureState {
                 encoder,
                 vad: VoiceActivityDetector::default(),
@@ -268,8 +306,19 @@ impl VoiceSession {
             if encode_packet(&hdr, &cap_mut.opus_buf[..len], &mut cap_mut.packet_buf).is_err() {
                 return;
             }
-            if let Ok(addrs) = self.peer_addrs.lock() {
-                for peer in addrs.iter() {
+            if let Ok(routes) = self.peer_routes.lock() {
+                for peer in routes.iter() {
+                    if peer.use_turn {
+                        if let Some(relay) = peer.relay_addr {
+                            if let Ok(mut tc_guard) = self.turn_client.lock() {
+                                if let Some(ref mut tc) = *tc_guard {
+                                    if tc.send_to_peer(relay, &cap_mut.packet_buf) {
+                                        continue;
+                                    }
+                                }
+                            }
+                        }
+                    }
                     let _ = self.socket.send_to(&cap_mut.packet_buf, peer.addr);
                 }
             }
@@ -318,6 +367,11 @@ impl VoiceSession {
         if let Some(handle) = self.thread.take() {
             let _ = handle.join();
         }
+        if let Ok(mut tc_guard) = self.turn_client.lock() {
+            if let Some(tc) = tc_guard.take() {
+                tc.deallocate();
+            }
+        }
     }
 }
 
@@ -335,7 +389,8 @@ fn run_voice_loop(
     started_at: Instant,
     running: Arc<AtomicBool>,
     controls: Arc<SharedControls>,
-    peer_addrs: Arc<Mutex<Vec<VoicePeerEndpoint>>>,
+    peer_routes: Arc<Mutex<Vec<VoicePeerRoute>>>,
+    turn_client: Arc<Mutex<Option<TurnClient>>>,
     mut remote_peers: HashMap<u8, RemotePeerState>,
     playback_queue: Arc<Mutex<VecDeque<i16>>>,
 ) {
@@ -349,7 +404,10 @@ fn run_voice_loop(
     let mut next_mix_at = Instant::now() + MIX_TICK_INTERVAL;
 
     while running.load(Ordering::Acquire) {
-        // 1. Drenar todos los datagramas UDP pendientes
+        let now = Instant::now();
+        let mut route_changed = false;
+
+        // 1. Drenar todos los datagramas UDP directos pendientes
         loop {
             match socket.recv_from(&mut rx_buf) {
                 Ok((len, src_addr)) => {
@@ -358,16 +416,11 @@ fn run_voice_loop(
                             continue;
                         }
                         if let Some(peer) = remote_peers.get_mut(&hdr.player_handle) {
+                            peer.ever_received_direct = true;
+                            peer.last_direct_rx = now;
                             if peer.addr != src_addr {
                                 peer.addr = src_addr;
-                                if let Ok(mut addrs) = peer_addrs.lock() {
-                                    if let Some(entry) = addrs
-                                        .iter_mut()
-                                        .find(|p| p.player_handle == hdr.player_handle)
-                                    {
-                                        entry.addr = src_addr;
-                                    }
-                                }
+                                route_changed = true;
                             }
                             if hdr.msg_type == VoicePacketType::Audio && !payload.is_empty() {
                                 peer.jitter.push(hdr.seq, payload.to_vec());
@@ -380,8 +433,65 @@ fn run_voice_loop(
             }
         }
 
-        // 2. Keepalive periódico para sostener NAT hole-punching
-        let now = Instant::now();
+        // 1b. Drenar TurnClient (recepción dual + auto-promoción + mantenimiento 240s)
+        let mut has_turn = false;
+        if let Ok(mut tc_guard) = turn_client.lock() {
+            if let Some(ref mut tc) = *tc_guard {
+                has_turn = true;
+                tc.tick_maintenance();
+                for (_from_relay, data) in tc.poll_recv() {
+                    if let Some((hdr, payload)) = decode_packet(&data) {
+                        if hdr.session_token != session_token || hdr.player_handle == local_handle {
+                            continue;
+                        }
+                        if let Some(peer) = remote_peers.get_mut(&hdr.player_handle) {
+                            if !peer.use_turn && !peer.ever_received_direct {
+                                peer.use_turn = true;
+                                route_changed = true;
+                            }
+                            if hdr.msg_type == VoicePacketType::Audio && !payload.is_empty() {
+                                peer.jitter.push(hdr.seq, payload.to_vec());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1c. Evaluar fallback 2.8s inicial / 3.5s failover mid-game por par
+        if has_turn {
+            for peer in remote_peers.values_mut() {
+                if peer.relay_addr.is_some() && !peer.use_turn {
+                    let elapsed = if peer.ever_received_direct {
+                        now.duration_since(peer.last_direct_rx)
+                    } else {
+                        now.duration_since(peer.created_at)
+                    };
+                    let threshold = if peer.ever_received_direct {
+                        MIDGAME_FAILOVER_TIMEOUT
+                    } else {
+                        INITIAL_FALLBACK_TIMEOUT
+                    };
+                    if elapsed >= threshold {
+                        peer.use_turn = true;
+                        route_changed = true;
+                    }
+                }
+            }
+        }
+
+        if route_changed {
+            if let Ok(mut routes) = peer_routes.lock() {
+                for r in routes.iter_mut() {
+                    if let Some(p) = remote_peers.get(&r.player_handle) {
+                        r.addr = p.addr;
+                        r.use_turn = p.use_turn;
+                    }
+                }
+            }
+        }
+
+        // 2. Keepalive periódico para sostener NAT hole-punching o canal TURN
         let keepalive_due = match last_keepalive {
             None => true,
             Some(prev) => now.duration_since(prev) >= KEEPALIVE_INTERVAL,
@@ -398,6 +508,16 @@ fn run_voice_loop(
             keepalive_seq = keepalive_seq.wrapping_add(1);
             if encode_packet(&hdr, &[], &mut keepalive_buf).is_ok() {
                 for peer in remote_peers.values() {
+                    if peer.use_turn {
+                        if let Some(relay) = peer.relay_addr {
+                            if let Ok(mut tc_guard) = turn_client.lock() {
+                                if let Some(ref mut tc) = *tc_guard {
+                                    let _ = tc.send_to_peer(relay, &keepalive_buf);
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     let _ = socket.send_to(&keepalive_buf, peer.addr);
                 }
             }
@@ -501,18 +621,22 @@ mod tests {
             VoicePeerEndpoint {
                 player_handle: 0,
                 addr: addr1,
+                relay_addr: None,
             },
             VoicePeerEndpoint {
                 player_handle: 1,
                 addr: addr2,
+                relay_addr: None,
             },
             VoicePeerEndpoint {
                 player_handle: 1,
                 addr: addr3,
+                relay_addr: None,
             },
             VoicePeerEndpoint {
                 player_handle: 2,
                 addr: addr3,
+                relay_addr: None,
             },
         ];
 

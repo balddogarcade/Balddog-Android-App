@@ -292,6 +292,7 @@ struct SharedStats {
     rollback_frames: AtomicU32,
     reconnecting: AtomicBool,
     netplay_synchronized: AtomicBool,
+    using_turn_relay: Arc<AtomicBool>,
     reconnect_secs_left: AtomicU32,
     session_ended: AtomicBool,
     ranking_eligible: AtomicBool,
@@ -613,24 +614,32 @@ impl EmulationSession {
                     }
                 }
 
-                let mut ggrs_session = match netplay.as_ref() {
-                    Some(cfg) => match build_p2p_session(cfg) {
-                        Ok(s) => {
-                            record_log(
-                                "INFO",
-                                &format!(
-                                    "GGRS sesión iniciada: local_port={}, local_handle={}, num_players={}, peers={:?}",
-                                    cfg.local_port, cfg.local_player_handle, cfg.num_players, cfg.peers
-                                ),
-                            );
-                            Some((s, cfg.local_player_handle))
+                let is_netplay_mode = netplay.is_some();
+                let mut ggrs_session = match netplay {
+                    Some(mut cfg) => {
+                        let log_port = cfg.local_port;
+                        let log_handle = cfg.local_player_handle;
+                        let log_num = cfg.num_players;
+                        let log_peers = cfg.peers.clone();
+                        cfg.using_turn_flag = Arc::clone(&stats_clone.using_turn_relay);
+                        match build_p2p_session(cfg) {
+                            Ok(s) => {
+                                record_log(
+                                    "INFO",
+                                    &format!(
+                                        "GGRS sesión iniciada: local_port={}, local_handle={}, num_players={}, peers={:?}",
+                                        log_port, log_handle, log_num, log_peers
+                                    ),
+                                );
+                                Some((s, log_handle))
+                            }
+                            Err(e) => {
+                                record_log("ERROR", &format!("GGRS build_p2p_session falló: {e}"));
+                                let _ = init_tx.send(Err(CoreError::Init(e.to_string())));
+                                return;
+                            }
                         }
-                        Err(e) => {
-                            record_log("ERROR", &format!("GGRS build_p2p_session falló: {e}"));
-                            let _ = init_tx.send(Err(CoreError::Init(e.to_string())));
-                            return;
-                        }
-                    },
+                    }
                     None => None,
                 };
 
@@ -649,7 +658,7 @@ impl EmulationSession {
                     core.rotation(),
                 );
                 let mut renderer = WgpuRenderer::new(game_aspect);
-                let mut leaderboard = if netplay.is_none() {
+                let mut leaderboard = if !is_netplay_mode {
                     score_def
                         .as_deref()
                         .map(str::trim)
@@ -666,7 +675,7 @@ impl EmulationSession {
                 };
                 stats_clone.ranking_eligible.store(
                     initial_ranking_eligible(
-                        netplay.is_some(),
+                        is_netplay_mode,
                         is_replay_mode,
                         leaderboard.is_some(),
                     ),
@@ -674,7 +683,7 @@ impl EmulationSession {
                 );
                 let mut replay_player = initial_replay_player;
                 let mut replay_keyframes = ReplayKeyframeCache::default();
-                let mut recorder = if netplay.is_none() && replay_player.is_none() && leaderboard.is_some() {
+                let mut recorder = if !is_netplay_mode && replay_player.is_none() && leaderboard.is_some() {
                     let rom_crc = compute_file_crc32(&rom_path).unwrap_or(0);
                     Some(ReplayRecorder::new(rom_crc))
                 } else {
@@ -1455,6 +1464,7 @@ impl EmulationSession {
             reconnect_secs_left: self.stats.reconnect_secs_left.load(Ordering::Relaxed),
             session_ended: self.stats.session_ended.load(Ordering::Acquire),
             synchronized: self.stats.netplay_synchronized.load(Ordering::Acquire),
+            using_turn_relay: self.stats.using_turn_relay.load(Ordering::Acquire),
         }
     }
 

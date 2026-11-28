@@ -3,13 +3,15 @@ mod jni_surface;
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, Once, OnceLock};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, MutexGuard, Once, OnceLock};
 
 use balddog_core::audio::engine::set_global_ducking;
 use balddog_core::retro::core::{rotate_rgba, LibretroCore};
 use balddog_core::retro::replay::{compute_file_crc32, ReplayPlayer};
 use balddog_core::session::{clear_deterministic_nvram, EmulationSession, SessionControl};
 use balddog_core::{engine_info, recent_logs, record_log, CoreError};
+use balddog_netplay::turn::{TurnClient, TurnConfig};
 use balddog_netplay::voice::{VoicePeerEndpoint, VoiceSession, VoiceSessionConfig};
 use balddog_netplay::{discover_stun_endpoint, NetplayError, NetplaySessionConfig, PeerEndpoint};
 use thiserror::Error;
@@ -20,6 +22,8 @@ static SESSION_LIFECYCLE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 static ACTIVE_SESSION: OnceLock<Mutex<Option<EmulationSession>>> = OnceLock::new();
 static STOPPING_SESSION_CTRL: OnceLock<Mutex<Option<SessionControl>>> = OnceLock::new();
 static ACTIVE_VOICE: OnceLock<Mutex<Option<VoiceSession>>> = OnceLock::new();
+static GAME_TURN_CLIENT: OnceLock<Mutex<Option<TurnClient>>> = OnceLock::new();
+static VOICE_TURN_CLIENT: OnceLock<Mutex<Option<TurnClient>>> = OnceLock::new();
 
 fn lifecycle_lock() -> &'static Mutex<()> {
     SESSION_LIFECYCLE_LOCK.get_or_init(|| Mutex::new(()))
@@ -42,6 +46,14 @@ fn stopping_session_slot() -> &'static Mutex<Option<SessionControl>> {
 
 fn voice_slot() -> &'static Mutex<Option<VoiceSession>> {
     ACTIVE_VOICE.get_or_init(|| Mutex::new(None))
+}
+
+fn game_turn_slot() -> &'static Mutex<Option<TurnClient>> {
+    GAME_TURN_CLIENT.get_or_init(|| Mutex::new(None))
+}
+
+fn voice_turn_slot() -> &'static Mutex<Option<TurnClient>> {
+    VOICE_TURN_CLIENT.get_or_init(|| Mutex::new(None))
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -90,6 +102,12 @@ pub struct EngineStatus {
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
+pub struct TurnRelayEndpoints {
+    pub game_relay_endpoint: String,
+    pub voice_relay_endpoint: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
 pub struct NetplayHudInfo {
     pub ping_ms: u32,
     pub rollback_frames: u32,
@@ -97,6 +115,7 @@ pub struct NetplayHudInfo {
     pub reconnect_secs_left: u32,
     pub session_ended: bool,
     pub synchronized: bool,
+    pub using_turn_relay: bool,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -224,7 +243,64 @@ pub fn start_game_with_score(
     Ok(())
 }
 
+fn build_turn_config_opt(
+    turn_host: Option<String>,
+    turn_port: u16,
+    turn_username: Option<String>,
+    turn_password: Option<String>,
+) -> Option<TurnConfig> {
+    let host = turn_host?.trim().to_string();
+    let user = turn_username?.trim().to_string();
+    let pass = turn_password?.trim().to_string();
+    if host.is_empty() || user.is_empty() || pass.is_empty() || turn_port == 0 {
+        return None;
+    }
+    Some(TurnConfig {
+        server_host: host,
+        server_port: turn_port,
+        username: user,
+        password: pass,
+    })
+}
+
 #[uniffi::export]
+pub fn allocate_turn_relays(
+    turn_host: String,
+    turn_port: u16,
+    username: String,
+    password: String,
+) -> Result<TurnRelayEndpoints, EngineBridgeError> {
+    release_turn_relays();
+    let cfg = TurnConfig {
+        server_host: turn_host,
+        server_port: turn_port,
+        username,
+        password,
+    };
+    let game_client = TurnClient::allocate(&cfg)?;
+    let voice_client = TurnClient::allocate(&cfg)?;
+    let game_ep = game_client.relayed_addr().to_string();
+    let voice_ep = voice_client.relayed_addr().to_string();
+    *lock_unpoisoned(game_turn_slot()) = Some(game_client);
+    *lock_unpoisoned(voice_turn_slot()) = Some(voice_client);
+    Ok(TurnRelayEndpoints {
+        game_relay_endpoint: game_ep,
+        voice_relay_endpoint: voice_ep,
+    })
+}
+
+#[uniffi::export]
+pub fn release_turn_relays() {
+    if let Some(tc) = lock_unpoisoned(game_turn_slot()).take() {
+        tc.deallocate();
+    }
+    if let Some(tc) = lock_unpoisoned(voice_turn_slot()).take() {
+        tc.deallocate();
+    }
+}
+
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
 pub fn start_netplay_game(
     native_lib_dir: String,
     rom_path: String,
@@ -235,6 +311,11 @@ pub fn start_netplay_game(
     num_players: u8,
     peer_handles: Vec<u8>,
     peer_addrs: Vec<String>,
+    peer_relay_addrs: Vec<String>,
+    turn_host: Option<String>,
+    turn_port: u16,
+    turn_username: Option<String>,
+    turn_password: Option<String>,
     input_delay: u8,
 ) -> Result<(), EngineBridgeError> {
     let _lifecycle = lock_unpoisoned(lifecycle_lock());
@@ -246,15 +327,27 @@ pub fn start_netplay_game(
     }
 
     let mut peers = Vec::with_capacity(peer_addrs.len());
-    for (h, raw_addr) in peer_handles.into_iter().zip(peer_addrs.into_iter()) {
+    for (idx, (h, raw_addr)) in peer_handles.into_iter().zip(peer_addrs.into_iter()).enumerate() {
         let addr: SocketAddr = raw_addr.parse().map_err(|e| EngineBridgeError::Core {
             detail: format!("Dirección de par inválida '{raw_addr}': {e}"),
         })?;
+        let relay_addr = peer_relay_addrs
+            .get(idx)
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .and_then(|s| s.parse::<SocketAddr>().ok());
         peers.push(PeerEndpoint {
             player_handle: h as usize,
             addr,
+            relay_addr,
         });
     }
+
+    let turn_client = match lock_unpoisoned(game_turn_slot()).take() {
+        Some(tc) => Some(tc),
+        None => build_turn_config_opt(turn_host, turn_port, turn_username, turn_password)
+            .and_then(|cfg| TurnClient::allocate(&cfg).ok()),
+    };
 
     let netplay_cfg = NetplaySessionConfig {
         local_port,
@@ -263,6 +356,8 @@ pub fn start_netplay_game(
         peers,
         input_delay: input_delay as usize,
         disconnect_timeout_secs: 20,
+        turn_client,
+        using_turn_flag: Arc::new(AtomicBool::new(false)),
     };
 
     let core_path = PathBuf::from(native_lib_dir).join("libfbneo_libretro.so");
@@ -292,6 +387,7 @@ pub fn discover_public_udp_endpoint(local_port: u16) -> Result<String, EngineBri
 
 fn stop_game_inner() {
     stop_voice_session();
+    release_turn_relays();
     let session_opt = {
         let mut guard = lock_unpoisoned(session_slot());
         let taken = guard.take();
@@ -360,6 +456,7 @@ pub fn get_netplay_hud_stats() -> NetplayHudInfo {
             reconnect_secs_left: st.reconnect_secs_left,
             session_ended: st.session_ended,
             synchronized: st.synchronized,
+            using_turn_relay: st.using_turn_relay,
         }
     })
     .unwrap_or(NetplayHudInfo {
@@ -369,6 +466,7 @@ pub fn get_netplay_hud_stats() -> NetplayHudInfo {
         reconnect_secs_left: 0,
         session_ended: false,
         synchronized: false,
+        using_turn_relay: false,
     })
 }
 
@@ -383,12 +481,18 @@ pub fn log_from_android(level: String, message: String) {
 }
 
 #[uniffi::export]
+#[allow(clippy::too_many_arguments)]
 pub fn start_voice_session(
     local_port: u16,
     room_id: String,
     local_player_handle: u8,
     peer_handles: Vec<u8>,
     peer_addrs: Vec<String>,
+    peer_relay_addrs: Vec<String>,
+    turn_host: Option<String>,
+    turn_port: u16,
+    turn_username: Option<String>,
+    turn_password: Option<String>,
 ) -> Result<(), EngineBridgeError> {
     stop_voice_session();
     if peer_handles.len() != peer_addrs.len() {
@@ -398,21 +502,34 @@ pub fn start_voice_session(
     }
 
     let mut peers = Vec::with_capacity(peer_addrs.len());
-    for (h, raw_addr) in peer_handles.into_iter().zip(peer_addrs.into_iter()) {
+    for (idx, (h, raw_addr)) in peer_handles.into_iter().zip(peer_addrs.into_iter()).enumerate() {
         let addr: SocketAddr = raw_addr.parse().map_err(|e| EngineBridgeError::Core {
             detail: format!("Dirección de voz inválida '{raw_addr}': {e}"),
         })?;
+        let relay_addr = peer_relay_addrs
+            .get(idx)
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .and_then(|s| s.parse::<SocketAddr>().ok());
         peers.push(VoicePeerEndpoint {
             player_handle: h,
             addr,
+            relay_addr,
         });
     }
+
+    let turn_client = match lock_unpoisoned(voice_turn_slot()).take() {
+        Some(tc) => Some(tc),
+        None => build_turn_config_opt(turn_host, turn_port, turn_username, turn_password)
+            .and_then(|cfg| TurnClient::allocate(&cfg).ok()),
+    };
 
     let cfg = VoiceSessionConfig {
         local_port,
         room_id,
         local_player_handle,
         peers,
+        turn_client,
     };
     let session = VoiceSession::start(cfg)?;
     if let Ok(mut guard) = voice_slot().lock() {

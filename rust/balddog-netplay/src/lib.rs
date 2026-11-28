@@ -1,11 +1,17 @@
 use std::net::{SocketAddr, UdpSocket};
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use std::time::Duration;
 
-use ggrs::{Config, P2PSession, PlayerType, SessionBuilder, UdpNonBlockingSocket};
+use ggrs::{Config, P2PSession, PlayerType, SessionBuilder};
 use thiserror::Error;
 
+pub mod hybrid_socket;
 pub mod turn;
 pub mod voice;
+
+use hybrid_socket::{HybridNetplaySocket, HybridPeerTarget};
+use turn::TurnClient;
 
 #[derive(Debug, Error)]
 pub enum NetplayError {
@@ -39,9 +45,9 @@ impl Config for ArcadeGgrsConfig {
 pub struct PeerEndpoint {
     pub player_handle: usize,
     pub addr: SocketAddr,
+    pub relay_addr: Option<SocketAddr>,
 }
 
-#[derive(Debug, Clone)]
 pub struct NetplaySessionConfig {
     pub local_port: u16,
     pub local_player_handle: usize,
@@ -49,6 +55,8 @@ pub struct NetplaySessionConfig {
     pub peers: Vec<PeerEndpoint>,
     pub input_delay: usize,
     pub disconnect_timeout_secs: u64,
+    pub turn_client: Option<TurnClient>,
+    pub using_turn_flag: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -59,12 +67,13 @@ pub struct NetplayHudStats {
     pub reconnect_secs_left: u32,
     pub session_ended: bool,
     pub synchronized: bool,
+    pub using_turn_relay: bool,
 }
 
 pub const DISCONNECT_NOTIFY_DELAY_SECS: u64 = 3;
 
 pub fn build_p2p_session(
-    cfg: &NetplaySessionConfig,
+    cfg: NetplaySessionConfig,
 ) -> Result<P2PSession<ArcadeGgrsConfig>, NetplayError> {
     if cfg.num_players < 2 || cfg.num_players > 4 {
         return Err(NetplayError::Config(
@@ -77,9 +86,17 @@ pub fn build_p2p_session(
         ));
     }
 
-    let socket = UdpNonBlockingSocket::bind_to_port(cfg.local_port).map_err(|e| {
-        NetplayError::Transport(format!("No se pudo abrir UDP {}: {e}", cfg.local_port))
-    })?;
+    let targets: Vec<HybridPeerTarget> = cfg
+        .peers
+        .iter()
+        .map(|p| HybridPeerTarget {
+            logical_addr: p.addr,
+            relay_addr: p.relay_addr,
+        })
+        .collect();
+
+    let socket =
+        HybridNetplaySocket::bind(cfg.local_port, &targets, cfg.turn_client, cfg.using_turn_flag)?;
 
     let mut builder = SessionBuilder::<ArcadeGgrsConfig>::new()
         .with_num_players(cfg.num_players)
