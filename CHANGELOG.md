@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added a quick follow `"+"` badge on the top-right corner of other players' avatars in `RoomLobbyScreen` (`PlayerSlotCard`) when not already following them, plus a real-time `FollowerNotificationBanner` in the bottom-right corner of `MainShellScreen` (via `observeNewFollowers` and `055_realtime_user_follows.sql`) with queue/deduplication, follow-back `"+"` button, profile navigation, and automatic deferral while playing in `GameActivity`.
 - Added a "Ver" button to each match history entry in `ProfileScreen` (`ProfileMatchHistoryRow`) that opens a `MatchPlayersDialog` listing the match participants (`playersJson`) so users can navigate directly to their public profiles (`PublicProfileScreen`).
 - Hybrid P2P + Cloudflare TURN (RFC 5766 UDP) relay fallback for online netplay (`GGRS`) and Opus voice chat to eliminate `SessionState::Synchronizing` timeouts on symmetric CGNAT mobile networks (4G/5G) without affecting Wi-Fi/LAN latency.
 - Added `turn-credentials` Supabase Edge Function (`3600s` TTL, registered-user JWT validation, optional `room_id` membership check, 15s cooldown) and additive `054_add_relay_endpoint_to_room_slots.sql` migration (`COALESCE` preservation in `update_room_slot`).

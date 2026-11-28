@@ -885,6 +885,23 @@ class ArcadeRepository(
         return result
     }
 
+    suspend fun observeNewFollowers(userId: String): Flow<UserFollowEventDto> {
+        val channelName = "user_follows_$userId"
+        val channel = client.realtime.channel(channelName)
+        val changeFlow =
+            channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+                table = "user_follows"
+                filter("following_id", FilterOperator.EQ, userId)
+            }
+        channel.subscribe()
+        return changeFlow
+            .mapNotNull { action ->
+                runCatching { action.decodeRecord<UserFollowEventDto>() }.getOrNull()
+            }.onCompletion {
+                runCatching { channel.unsubscribe() }
+            }
+    }
+
     suspend fun fetchGlobalLeaderboard(
         onlyFollowing: Boolean = false,
         search: String? = null,

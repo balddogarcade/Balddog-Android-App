@@ -1,6 +1,18 @@
 package dog.bald.arcade.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.lifecycle.repeatOnLifecycle
+import dog.bald.arcade.ui.components.DiceBearPixelArtAvatar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -142,6 +154,125 @@ import uniffi.balddog_android.getRecentLogs
 import uniffi.balddog_android.logFromAndroid
 import uniffi.balddog_android.pingEngine
 
+private data class FollowerNotificationItem(
+    val userId: String,
+    val username: String,
+    val avatarSeed: String,
+)
+
+@Composable
+private fun FollowerNotificationBanner(
+    item: FollowerNotificationItem?,
+    isAlreadyFollowing: Boolean,
+    onFollowBack: (FollowerNotificationItem) -> Unit,
+    onOpenProfile: (FollowerNotificationItem) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var followedFromBanner by remember(item?.userId) { mutableStateOf(false) }
+
+    LaunchedEffect(item?.userId) {
+        if (item != null) {
+            delay(4500L)
+            onDismiss()
+        }
+    }
+
+    LaunchedEffect(followedFromBanner) {
+        if (followedFromBanner) {
+            delay(1000L)
+            onDismiss()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = item != null,
+        enter = fadeIn() + slideInHorizontally(initialOffsetX = { it / 2 }),
+        exit = fadeOut() + slideOutHorizontally(targetOffsetX = { it / 2 }),
+        modifier = modifier,
+    ) {
+        val current = item ?: return@AnimatedVisibility
+        Surface(
+            color = GraphiteSurface,
+            shape = RectangleShape,
+            border = BorderStroke(1.dp, SteelBorder),
+            shadowElevation = 6.dp,
+            modifier =
+                Modifier
+                    .widthIn(max = 280.dp)
+                    .clickable { onOpenProfile(current) },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .size(28.dp)
+                            .background(ObsidianBlack)
+                            .border(1.dp, CharcoalBorder),
+                ) {
+                    DiceBearPixelArtAvatar(
+                        seed = current.avatarSeed,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(
+                        text = current.username,
+                        color = PureWhite,
+                        fontFamily = SpaceGroteskFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "te siguió",
+                        color = SilverGray,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                    )
+                }
+                if (!isAlreadyFollowing || followedFromBanner) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .size(26.dp)
+                                .background(if (followedFromBanner) ObsidianBlack else PureWhite)
+                                .border(1.dp, if (followedFromBanner) SteelBorder else PureWhite)
+                                .clickable(enabled = !followedFromBanner) {
+                                    followedFromBanner = true
+                                    onFollowBack(current)
+                                },
+                    ) {
+                        Icon(
+                            imageVector = if (followedFromBanner) Icons.Default.Check else Icons.Default.Add,
+                            contentDescription = if (followedFromBanner) "Siguiendo" else "Seguir de vuelta",
+                            tint = if (followedFromBanner) PureWhite else ObsidianBlack,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Cerrar",
+                    tint = MutedGray,
+                    modifier =
+                        Modifier
+                            .size(16.dp)
+                            .clickable { onDismiss() },
+                )
+            }
+        }
+    }
+}
+
 private enum class MainTab(
     val label: String,
     val icon: ImageVector,
@@ -216,6 +347,60 @@ fun MainShellScreen(
     var myPublicProfile by remember { mutableStateOf<PublicProfileDto?>(null) }
     var rankingSummaries by remember { mutableStateOf<Map<String, GameRankingSummaryDto>>(emptyMap()) }
     var myFollowingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var followerQueue by remember { mutableStateOf<List<FollowerNotificationItem>>(emptyList()) }
+    var activeFollowerNotification by remember { mutableStateOf<FollowerNotificationItem?>(null) }
+    val notifiedFollowerIds = remember { mutableSetOf<String>() }
+
+    fun followUserOptimistically(
+        targetUserId: String,
+        source: String,
+    ) {
+        if (targetUserId.isBlank() || targetUserId == currentUserId || myFollowingIds.contains(targetUserId)) return
+        val previous = myFollowingIds
+        myFollowingIds = myFollowingIds + targetUserId
+        AnalyticsHelper.logFollowToggled(isFollowing = true, source = source)
+        scope.launch {
+            runCatching { repo.followUser(targetUserId) }
+                .onFailure { err ->
+                    myFollowingIds = previous
+                    CrashlyticsHelper.recordNonFatal(err)
+                }
+        }
+    }
+
+    LaunchedEffect(currentUserId) {
+        val uid = currentUserId ?: return@LaunchedEffect
+        runCatching {
+            repo.observeNewFollowers(uid).collect { event ->
+                val fid = event.followerId
+                if (fid.isBlank() || fid == uid || !notifiedFollowerIds.add(fid)) return@collect
+                val profileInfo = runCatching { repo.fetchPublicProfile(fid) }.getOrNull()
+                val item =
+                    FollowerNotificationItem(
+                        userId = fid,
+                        username = profileInfo?.username?.ifBlank { "Jugador" } ?: "Jugador",
+                        avatarSeed = profileInfo?.avatarSeed ?: fid,
+                    )
+                if (followerQueue.size < 5 && followerQueue.none { it.userId == fid }) {
+                    followerQueue = followerQueue + item
+                }
+            }
+        }.onFailure { err ->
+            CrashlyticsHelper.recordNonFatal(err)
+        }
+    }
+
+    val shellLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(shellLifecycleOwner, followerQueue.size, activeFollowerNotification) {
+        if (activeFollowerNotification == null && followerQueue.isNotEmpty()) {
+            shellLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                if (activeFollowerNotification == null && followerQueue.isNotEmpty()) {
+                    activeFollowerNotification = followerQueue.first()
+                    followerQueue = followerQueue.drop(1)
+                }
+            }
+        }
+    }
     var overlayStack by remember { mutableStateOf<List<AppOverlay>>(emptyList()) }
     var isMatchmaking by remember { mutableStateOf(false) }
     var matchmakingGame by remember { mutableStateOf<GameDto?>(null) }
@@ -773,6 +958,8 @@ fun MainShellScreen(
                 romManager = romManager,
                 allGames = games,
                 hasActiveOverlay = topOverlay != null,
+                followingIds = myFollowingIds,
+                onFollowUser = { uid -> followUserOptimistically(uid, "room_slot") },
                 onOpenUserProfile = { uid ->
                     overlayStack = overlayStack + AppOverlay.PublicProfile(uid)
                 },
@@ -1348,6 +1535,24 @@ fun MainShellScreen(
                         .padding(horizontal = 12.dp, vertical = 76.dp),
             )
         }
+
+        FollowerNotificationBanner(
+            item = activeFollowerNotification,
+            isAlreadyFollowing = activeFollowerNotification?.let { myFollowingIds.contains(it.userId) } ?: false,
+            onFollowBack = { item ->
+                followUserOptimistically(item.userId, "follower_toast")
+            },
+            onOpenProfile = { item ->
+                activeFollowerNotification = null
+                overlayStack = overlayStack + AppOverlay.PublicProfile(item.userId)
+            },
+            onDismiss = { activeFollowerNotification = null },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 12.dp, bottom = 76.dp),
+        )
     }
 
     deepLinkErrorDialog?.let { (message, targetGame) ->

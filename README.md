@@ -138,7 +138,7 @@ Apply the migrations located in `supabase/migrations/` to your Supabase project:
 11. `supabase/migrations/017_replay_verification.sql` — Headless replay verification schema and RPCs.
 12. `supabase/migrations/018_fix_max_valid_score.sql` — Score validation fixes.
 13. `supabase/migrations/019_public_profiles_and_social.sql` — Public profile system, social links, and registered-user constraints.
-14. `supabase/migrations/020_user_follows.sql` — User follower network schema and RPCs.
+14. `supabase/migrations/020_user_follows.sql` — User follower network schema and RPCs (with Realtime enabled in `055_realtime_user_follows.sql`).
 15. `supabase/migrations/021_rankings_and_gamification_rpcs.sql` — Global rankings, points, and gamification RPCs.
 16. `supabase/migrations/022_security_and_consistency_fixes.sql` — Consolidated RLS hardening, SECURITY DEFINER privileges, and anti-cheat fixes.
 17. `supabase/migrations/023_harden_replay_sha256_and_room_messages_rls.sql` — Unique replay SHA-256 enforcement and room messages RLS hardening.

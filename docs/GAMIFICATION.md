@@ -98,4 +98,5 @@ Las medallas se calculan a partir de datos verificados en Supabase y se exhiben 
 - **Integraciones clave:**
   - Contadores clicables `SEGUIDORES` y `SIGUIENDO` en perfil propio y público.
   - Filtro `TODOS | SIGUIENDO` en el Ranking Global y en el Ranking Individual de cada juego.
-  - Etiqueta `[SIGUIENDO]` y filtro `"Solo salas de seguidos"` en la pestaña Salas, más botón `SEGUIR` al inspeccionar jugadores dentro de un lobby.
+  - Etiqueta `[SIGUIENDO]` y filtro `"Solo salas de seguidos"` en la pestaña Salas, más botón `SEGUIR` al inspeccionar jugadores dentro de un lobby y badge `"+"` en la esquina superior derecha del avatar en `RoomLobbyScreen` (`PlayerSlotCard`) para seguir con un toque.
+  - Notificación en tiempo real (`FollowerNotificationBanner` en `MainShellScreen`, vía `supabase_realtime` en `055_realtime_user_follows.sql`) en la esquina inferior derecha cuando otro usuario te sigue, con botón `"+"` para seguir de vuelta, acceso al perfil público y encolado automático mientras el usuario está jugando (`GameActivity`).

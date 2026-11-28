@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Block
@@ -141,6 +142,8 @@ fun RoomLobbyScreen(
     romManager: IpfsRomManager? = null,
     allGames: List<GameDto> = emptyList(),
     hasActiveOverlay: Boolean = false,
+    followingIds: Set<String> = emptySet(),
+    onFollowUser: (String) -> Unit = {},
     onOpenUserProfile: (String) -> Unit = {},
     onOpenGameDetail: (GameDto) -> Unit = {},
     onLeave: (String?) -> Unit,
@@ -936,8 +939,10 @@ fun RoomLobbyScreen(
                     pingMs = pingMs,
                     myAvatarSeed = myAvatarSeed,
                     canBan = isHost && occupant != null && !isMine && room.status == "waiting",
+                    canFollow = occupant != null && !isMine && !followingIds.contains(occupant.userId),
                     onClaim = { claimSlot(slot) },
                     onInspectOccupant = occupant?.let { occ -> { onOpenUserProfile(occ.userId) } },
+                    onFollowOccupant = occupant?.let { occ -> { onFollowUser(occ.userId) } },
                     onBanOccupant = occupant?.let { occ -> { banCandidateSlot = occ } },
                     modifier = Modifier.weight(1f),
                 )
@@ -1325,8 +1330,10 @@ private fun PlayerSlotCard(
     pingMs: Int?,
     myAvatarSeed: String? = null,
     canBan: Boolean = false,
+    canFollow: Boolean = false,
     onClaim: () -> Unit,
     onInspectOccupant: (() -> Unit)? = null,
+    onFollowOccupant: (() -> Unit)? = null,
     onBanOccupant: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1448,6 +1455,32 @@ private fun PlayerSlotCard(
                         seed = effectiveAvatarSeed,
                         modifier = Modifier.size(38.dp),
                     )
+                    if (canFollow && onFollowOccupant != null) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(22.dp)
+                                    .clickable { onFollowOccupant() },
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier =
+                                    Modifier
+                                        .size(16.dp)
+                                        .background(PureWhite)
+                                        .border(1.dp, ObsidianBlack),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Seguir jugador",
+                                    tint = ObsidianBlack,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            }
+                        }
+                    }
                 } else {
                     Icon(
                         imageVector = Icons.Default.PersonAdd,

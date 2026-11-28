@@ -417,3 +417,11 @@ fun computeArcadeBadges(
     }
     return badges
 }
+
+@Serializable
+data class UserFollowEventDto(
+    @SerialName("follower_id") val followerId: String,
+    @SerialName("following_id") val followingId: String,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
