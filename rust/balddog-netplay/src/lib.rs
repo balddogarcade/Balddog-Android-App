@@ -4,6 +4,7 @@ use std::time::Duration;
 use ggrs::{Config, P2PSession, PlayerType, SessionBuilder, UdpNonBlockingSocket};
 use thiserror::Error;
 
+pub mod turn;
 pub mod voice;
 
 #[derive(Debug, Error)]
