@@ -56,4 +56,12 @@ class TurnCredentialsManagerTest {
         val raw = """{"urls":[],"username":"","credential":"abc","ttl":3600}"""
         assertNull(TurnCredentialsManager.parseResponse(raw))
     }
+
+    @Test
+    fun buildRoomPayload_escapesJsonSafely() {
+        assertEquals("{}", TurnCredentialsManager.buildRoomPayload(null))
+        assertEquals("{}", TurnCredentialsManager.buildRoomPayload("   "))
+        assertEquals("""{"room_id":"abc-123"}""", TurnCredentialsManager.buildRoomPayload(" abc-123 "))
+        assertEquals("""{"room_id":"a\"b"}""", TurnCredentialsManager.buildRoomPayload("""a"b"""))
+    }
 }

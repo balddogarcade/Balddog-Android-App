@@ -16,12 +16,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 data class AppUpdateInfo(
     val versionName: String,
@@ -83,12 +81,7 @@ class AppUpdateManager(
 ) {
     private val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
 
-    private val client =
-        OkHttpClient
-            .Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
+    private val client = NetworkClientProvider.clientWithTimeouts(15, 60)
 
     private val json =
         Json {

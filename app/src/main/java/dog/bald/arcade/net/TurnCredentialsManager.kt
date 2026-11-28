@@ -1,6 +1,7 @@
 package dog.bald.arcade.net
 
 import dog.bald.arcade.BuildConfig
+import dog.bald.arcade.data.NetworkClientProvider
 import dog.bald.arcade.diagnostics.CrashlyticsHelper
 import dog.bald.arcade.diagnostics.PerformanceHelper
 import io.github.jan.supabase.SupabaseClient
@@ -12,8 +13,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.net.HttpURLConnection
-import java.net.URL
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 @Serializable
 data class TurnCredentials(
@@ -144,32 +148,29 @@ object TurnCredentialsManager {
         nowEpochSecs: Long,
     ): TurnCredentials? {
         val endpoint = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/turn-credentials"
-        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 4000
-            readTimeout = 4000
-            doOutput = true
-            setRequestProperty("Authorization", "Bearer $jwt")
-            setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
-            setRequestProperty("Content-Type", "application/json")
-        }
-        return try {
-            val payload =
-                if (!roomId.isNullOrBlank()) {
-                    """{"room_id":"$roomId"}"""
-                } else {
-                    "{}"
-                }
-            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                CrashlyticsHelper.log("turn-credentials HTTP $code")
-                return null
+        val payload = buildRoomPayload(roomId)
+        val request =
+            Request
+                .Builder()
+                .url(endpoint)
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .header("Authorization", "Bearer $jwt")
+                .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .build()
+        return NetworkClientProvider.clientWithTimeouts(4, 4).newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                CrashlyticsHelper.log("turn-credentials HTTP ${resp.code}")
+                return@use null
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = resp.body?.string().orEmpty()
             parseResponse(body, nowEpochSecs)
-        } finally {
-            conn.disconnect()
         }
     }
+
+    internal fun buildRoomPayload(roomId: String?): String =
+        buildJsonObject {
+            if (!roomId.isNullOrBlank()) {
+                put("room_id", roomId.trim())
+            }
+        }.toString()
 }

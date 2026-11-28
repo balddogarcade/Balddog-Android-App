@@ -22,13 +22,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
-import io.ktor.http.isSuccess
+import dog.bald.arcade.data.NetworkClientProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.File
@@ -39,7 +36,7 @@ import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 
-private val diceBearHttpClient by lazy { HttpClient(OkHttp) }
+private val diceBearHttpClient by lazy { NetworkClientProvider.clientWithTimeouts(10, 15) }
 private val diceBearMemoryCache = ConcurrentHashMap<String, List<ResolvedLayer>>()
 private val diceBearBitmapCache = ConcurrentHashMap<String, ImageBitmap>()
 
@@ -136,13 +133,18 @@ private suspend fun fetchOrLoadCachedDiceBearBitmap(
         null
     } ?: runCatching {
         val encoded = URLEncoder.encode(seed, "UTF-8")
-        val response = diceBearHttpClient.get("https://api.dicebear.com/11.x/pixel-art/png?seed=$encoded&size=128")
-        if (response.status.isSuccess()) {
-            response.readRawBytes().also { raw ->
-                runCatching { cacheFile.writeBytes(raw) }
+        val req = Request.Builder()
+            .url("https://api.dicebear.com/11.x/pixel-art/png?seed=$encoded&size=128")
+            .get()
+            .build()
+        diceBearHttpClient.newCall(req).execute().use { resp ->
+            if (resp.isSuccessful) {
+                resp.body?.bytes()?.also { raw ->
+                    runCatching { cacheFile.writeBytes(raw) }
+                }
+            } else {
+                null
             }
-        } else {
-            null
         }
     }.getOrNull() ?: return null
 

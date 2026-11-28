@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dog.bald.arcade.data.GameDto
+import dog.bald.arcade.data.NetworkClientProvider
 import dog.bald.arcade.ui.theme.CharcoalBorder
 import dog.bald.arcade.ui.theme.GraphiteSurface
 import dog.bald.arcade.ui.theme.MutedGray
@@ -69,11 +70,7 @@ internal object RemoteImageCache {
     private const val MAX_DECODE_DIM = 1024
 
     private val httpClient: OkHttpClient by lazy {
-        OkHttpClient
-            .Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .build()
+        NetworkClientProvider.clientWithTimeouts(15, 20)
     }
 
     private val inFlightLocks = ConcurrentHashMap<String, Mutex>()

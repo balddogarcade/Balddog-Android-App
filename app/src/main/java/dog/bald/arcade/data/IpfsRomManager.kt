@@ -5,13 +5,11 @@ import dog.bald.arcade.diagnostics.CrashlyticsHelper
 import dog.bald.arcade.diagnostics.PerformanceHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
 
 class RomIntegrityException(message: String) : Exception(message)
@@ -21,10 +19,7 @@ class IpfsRomManager(context: Context) {
     private val systemDir = File(context.filesDir, "system").apply { mkdirs() }
     private val savestatesDir = File(context.filesDir, "savestates").apply { mkdirs() }
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build()
+    private val client = NetworkClientProvider.clientWithTimeouts(20, 60)
 
     private val replaysCacheDir = File(context.cacheDir, "replays")
 

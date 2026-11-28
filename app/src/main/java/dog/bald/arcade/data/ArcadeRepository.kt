@@ -29,9 +29,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
 import kotlin.random.Random
@@ -424,36 +425,30 @@ class ArcadeRepository(
         return withContext(Dispatchers.IO) {
             val trace = PerformanceHelper.startTrace("replay_upload_trace")
             var outcome = "error"
-            val conn =
-                (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    doOutput = true
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                    setRequestProperty("Authorization", "Bearer $token")
-                    setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
-                    setRequestProperty("Content-Type", "application/zstd")
-                }
             try {
-                conn.outputStream.use { it.write(bytes) }
-                val code = conn.responseCode
-                if (code in 200..299) {
-                    outcome = "success"
-                    Triple(objectPath, bytes.size, sha256)
-                } else {
-                    val errBody =
-                        runCatching {
-                            conn.errorStream?.bufferedReader()?.use { it.readText() }
-                        }.getOrNull().orEmpty()
-                    android.util.Log.w("BaldDogReplay", "uploadReplay failed HTTP $code: $errBody")
-                    CrashlyticsHelper.log("uploadReplay failed HTTP $code for game=$gameId")
-                    null
+                val request =
+                    Request
+                        .Builder()
+                        .url(endpoint)
+                        .post(bytes.toRequestBody("application/zstd".toMediaType()))
+                        .header("Authorization", "Bearer $token")
+                        .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                        .build()
+                NetworkClientProvider.baseClient.newCall(request).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        outcome = "success"
+                        Triple(objectPath, bytes.size, sha256)
+                    } else {
+                        val errBody = runCatching { resp.body?.string() }.getOrNull().orEmpty()
+                        android.util.Log.w("BaldDogReplay", "uploadReplay failed HTTP ${resp.code}: $errBody")
+                        CrashlyticsHelper.log("uploadReplay failed HTTP ${resp.code} for game=$gameId")
+                        null
+                    }
                 }
             } catch (t: Throwable) {
                 CrashlyticsHelper.recordNonFatal(t)
                 null
             } finally {
-                conn.disconnect()
                 PerformanceHelper.stopTrace(
                     trace,
                     attributes = mapOf("game_id" to gameId, "outcome" to outcome),
@@ -474,23 +469,16 @@ class ArcadeRepository(
         val endpoint = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/storage/v1/object/public/replays/$cleanPath"
         return withContext(Dispatchers.IO) {
             destFile.parentFile?.mkdirs()
-            val conn =
-                (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
+            val request = Request.Builder().url(endpoint).get().build()
+            NetworkClientProvider.baseClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    error("No se pudo descargar el replay (HTTP ${resp.code})")
                 }
-            try {
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    error("No se pudo descargar el replay (HTTP $code)")
-                }
-                conn.inputStream.use { input ->
+                val body = resp.body ?: error("Respuesta vacía al descargar el replay")
+                body.byteStream().use { input ->
                     destFile.outputStream().use { output -> input.copyTo(output) }
                 }
                 destFile
-            } finally {
-                conn.disconnect()
             }
         }
     }
@@ -624,20 +612,21 @@ class ArcadeRepository(
         val accessToken = client.auth.currentSessionOrNull()?.accessToken ?: return
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching {
-                val url = java.net.URL("${dog.bald.arcade.BuildConfig.SUPABASE_URL}/functions/v1/send-welcome-email")
-                val conn =
-                    (url.openConnection() as java.net.HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        connectTimeout = 10_000
-                        readTimeout = 10_000
-                        doOutput = true
-                        setRequestProperty("Authorization", "Bearer $accessToken")
-                        setRequestProperty("apikey", dog.bald.arcade.BuildConfig.SUPABASE_ANON_KEY)
-                        setRequestProperty("Content-Type", "application/json")
-                    }
-                conn.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
-                conn.disconnect()
+                val endpoint = "${dog.bald.arcade.BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/send-welcome-email"
+                val request =
+                    Request
+                        .Builder()
+                        .url(endpoint)
+                        .post("{}".toRequestBody("application/json".toMediaType()))
+                        .header("Authorization", "Bearer $accessToken")
+                        .header("apikey", dog.bald.arcade.BuildConfig.SUPABASE_ANON_KEY)
+                        .build()
+                val code =
+                    NetworkClientProvider
+                        .clientWithTimeouts(10, 10)
+                        .newCall(request)
+                        .execute()
+                        .use { it.code }
                 if (code !in 200..299) {
                     dog.bald.arcade.diagnostics.CrashlyticsHelper.recordNonFatal(
                         IllegalStateException("send-welcome-email HTTP $code"),
@@ -958,19 +947,20 @@ class ArcadeRepository(
                 ?: throw IllegalStateException("No hay sesión activa")
         val endpoint = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/delete-account"
         withContext(Dispatchers.IO) {
-            val conn =
-                (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 10_000
-                    readTimeout = 15_000
-                    setRequestProperty("Authorization", "Bearer $jwt")
-                    setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
-                    setRequestProperty("Content-Type", "application/json")
-                    doOutput = true
-                }
-            conn.outputStream.use { it.write("{}".toByteArray()) }
-            val code = conn.responseCode
-            conn.disconnect()
+            val request =
+                Request
+                    .Builder()
+                    .url(endpoint)
+                    .post("{}".toRequestBody("application/json".toMediaType()))
+                    .header("Authorization", "Bearer $jwt")
+                    .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                    .build()
+            val code =
+                NetworkClientProvider
+                    .clientWithTimeouts(10, 15)
+                    .newCall(request)
+                    .execute()
+                    .use { it.code }
             if (code !in 200..299) {
                 throw IllegalStateException("No se pudo eliminar la cuenta (HTTP $code)")
             }
