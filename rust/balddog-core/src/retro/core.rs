@@ -359,9 +359,23 @@ impl LibretroCore {
         let save_dir_cstr = CString::new(save_dir.to_string_lossy().as_ref())
             .map_err(|e| CoreError::Init(format!("Ruta save_dir inválida: {e}")))?;
 
-        // SAFETY: `core_path` apunta al `.so` compilado en `nativeLibraryDir` del APK.
-        let lib = unsafe { Library::new(core_path) }
-            .map_err(|e| CoreError::CoreLoad(format!("No se pudo abrir {:?}: {e}", core_path)))?;
+        // SAFETY: `core_path` apunta al `.so` en `nativeLibraryDir`; con `useLegacyPackaging = false`
+        // Android no extrae el `.so` a disco y se resuelve por nombre desde el APK.
+        let lib = unsafe { Library::new(core_path) }.or_else(|primary_err| {
+            if let Some(file_name) = core_path.file_name() {
+                unsafe { Library::new(file_name) }.map_err(|fallback_err| {
+                    CoreError::CoreLoad(format!(
+                        "No se pudo abrir {:?} ({primary_err}) ni por nombre {:?} ({fallback_err})",
+                        core_path, file_name
+                    ))
+                })
+            } else {
+                Err(CoreError::CoreLoad(format!(
+                    "No se pudo abrir {:?}: {primary_err}",
+                    core_path
+                )))
+            }
+        })?;
 
         macro_rules! load_sym {
             ($name:expr, $ty:ty) => {{
