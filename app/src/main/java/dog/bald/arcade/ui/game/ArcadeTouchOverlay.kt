@@ -115,9 +115,9 @@ fun ArcadeTouchOverlay(
                 .alpha(if (editMode) 0.95f else config.opacity),
     ) {
         // FICHA y START arriba a la izquierda
-        Row(
+        Column(
             modifier = Modifier.align(Alignment.TopStart),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val coinLabel =
                 when {
