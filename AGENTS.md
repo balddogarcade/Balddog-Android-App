@@ -403,3 +403,10 @@ Cuando el usuario solicite reiniciar, limpiar o poner en cero las estadísticas 
    ```
    *(Usa `--dry-run` si solo necesitas inspeccionar los conteos previos sin modificar datos).*
 3. **Invariante:** El script vacía el bucket `replays` en Storage, trunca las tablas de actividad (`high_scores`, `match_history`, `user_game_stats`, `matchmaking_queue`, `rooms`, `room_messages`, `room_session_snapshots`) y reinicia a `0` los contadores en `public.games` y `public.profiles`, **preservando** el catálogo de juegos y las cuentas de usuario.
+
+---
+
+## Protocolo de Pagos y Suscripciones (Flow Chile)
+
+1. **Skill y documentación:** Antes de implementar flujos de pago, enrolamiento de tarjetas o suscripciones con Flow Chile, consulta `.agents/skills/flow-payments/SKILL.md` y [docs/FLOW_PAYMENTS.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/FLOW_PAYMENTS.md).
+2. **Invariante de Seguridad:** **NUNCA** expongas `FLOW_SANDBOX_API_SECRET` ni `FLOW_API_SECRET` en el código de la app Android (APK) ni en commits. Toda firma `HMAC-SHA256` debe ejecutarse en el backend.
