@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-11-28
+
 ### Fixed
 - Hardened `STA` conditions against post-Game Over attract-mode demo activations in `score_config.lboard` for `ddtod` (`0x8753=255`), `tmnt` (`0x00B6=1`), and `tmnt2` (`0x00B7=1`) in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`060_harden_demo_and_selection_score_configs.sql`).
 - Fixed zero-value `SUB` triggers and boot/attract-mode false activations in `score_config.lboard` for `mslug` (`0x6F9D`), `viostorm` (`0xDE8E`), `kod` (`0x8F22`), `dbz2` (`0x7892` + `0x000B`), and `uccops` (`0x218DE` guard) in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`059_fix_zero_trigger_and_boot_score_configs.sql`).
@@ -181,7 +183,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - P2P Netplay with GGRS rollback, dual-candidate endpoint resolution, and voice chat.
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
-[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.2
 [0.6.1]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.1
 [0.6.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.0
 [0.5.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.5.0
