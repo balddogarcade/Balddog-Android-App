@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Fixed combat-flicker and attract-mode false activation issues in `score_config.lboard` for `altbeast` (`0x0C87`), `ghouls` (`0x06CF` + `0x02D4`), `ddragon2` (`0x0026`), `nbbatman` (`0x13595`), and `snowbros` (`0x0036` + `0x15A6`) in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`058_fix_combat_flicker_score_configs.sql`), verified via automated FBNeo RAM lifecycle probing.
 - Fixed RoboCop (`robocop`) 1CC leaderboard score desynchronization where `0x04A1` dropped to `0` mid-game and triggered `SUB` prematurely (freezing the tracked score while the HUD kept counting) and falsely activated during attract-mode demos; switched `score_config.lboard` to master game-state byte `0x5B39` (`STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216`) in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`057_fix_robocop_score_config.sql`).
 
 ## [0.6.1] - 2026-11-28

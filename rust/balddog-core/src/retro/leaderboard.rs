@@ -421,19 +421,19 @@ mod tests {
     #[test]
     fn evaluates_ddragon2_lifecycle_leaderboard() {
         let mut engine = LeaderboardEngine::new(
-            "STA:0xH000F=1::CAN:0=1::SUB:0xH000F=0::VAL:A:b0xH03EC*100_M:b0xH03EB",
+            "STA:0xH0026=1::CAN:0=1::SUB:0xH0026=0::VAL:A:b0xH03EC*100_M:b0xH03EB",
         )
         .expect("ddragon2 lboard válido");
 
         let mut ram = vec![0u8; 22656];
-        // 1. Boot / Attract: 0x000F=0, aunque 0x03ED tenga datos de estado (ej. 0x50)
+        // 1. Boot / Attract: 0x0026=0, aunque 0x03ED tenga datos de estado (ej. 0x50)
         ram[0x03ED] = 0x50;
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
 
-        // 2. Inicio de partida: 0x000F=1, puntaje=1100 (0x03EC=0x11, 0x03EB=0x00)
-        ram[0x000F] = 1;
+        // 2. Inicio de partida: 0x0026=1, puntaje=1100 (0x03EC=0x11, 0x03EB=0x00)
+        ram[0x0026] = 1;
         ram[0x03EC] = 0x11;
         ram[0x03EB] = 0x00;
         let out = engine.evaluate_frame(&ram);
@@ -441,8 +441,8 @@ mod tests {
         assert_eq!(out.current_score, 1100);
         assert_eq!(out.triggered_score, None);
 
-        // 3. Game Over / Continue: 0x000F=0 -> dispara SUB con 1100 (sin contaminación de 0x03ED)
-        ram[0x000F] = 0;
+        // 3. Game Over / Continue: 0x0026=0 -> dispara SUB con 1100 (sin contaminación de 0x03ED)
+        ram[0x0026] = 0;
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
         assert_eq!(out.triggered_score, Some(1100));
@@ -482,22 +482,20 @@ mod tests {
     #[test]
     fn evaluates_snowbros_lifecycle_leaderboard() {
         let mut engine = LeaderboardEngine::new(
-            "STA:0xH0036=1_0x 1580=0_0x 1582=0::CAN:0=1::SUB:0xH0036=0::VAL:A:b0x 1580*10000_M:b0x 1582",
+            "STA:0xH0036=1_0xH15A6=0::CAN:0=1::SUB:0xH0036=0::VAL:A:b0x 1580*10000_M:b0x 1582",
         )
         .expect("snowbros lboard válido");
 
         let mut ram = vec![0u8; 32768];
-        // 1. Boot / Attract: aunque 0x0036 parpadee a 1 durante el test de RAM, si 0x1580..0x1583 != 0 no inicia STA
+        // 1. Boot / Demo: aunque 0x0036=1, 0x15A6=1 impide activar STA en demos
         ram[0x0036] = 1;
-        ram[0x1580] = 0x10;
-        ram[0x1582] = 0x80;
+        ram[0x15A6] = 1;
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
 
-        // 2. Inicio de partida: 0x0036=1 con puntaje inicial 0
-        ram[0x1580] = 0x00;
-        ram[0x1582] = 0x00;
+        // 2. Inicio de partida real: 0x0036=1 y 0x15A6=0
+        ram[0x15A6] = 0;
         let out = engine.evaluate_frame(&ram);
         assert!(out.active);
         assert_eq!(out.current_score, 0);
@@ -684,14 +682,14 @@ mod tests {
             "STA:0xH8155=1::CAN:0=1::SUB:0xH8155=0::VAL:A:b0x 81B6*10000_M:b0x 81B8",
             "STA:0xH0036=1::CAN:0=1::SUB:0xH0036=0::VAL:A:b0xH0D70*1000000_A:b0xH0D71*10000_A:b0xH0D72*100_M:b0xH0D73",
             "STA:0xH004C=1::CAN:0=1::SUB:0xH004C=0::VAL:A:b0x 0206*10000_M:b0x 0208",
-            "STA:0xH0820=1::CAN:0=1::SUB:0xH0820=0::VAL:A:b0x 2000*10000_M:b0x 2002",
+            "STA:0xH0C87=1::CAN:0=1::SUB:0xH0C87=0::VAL:A:b0x 2000*10000_M:b0x 2002",
             "STA:0xH000B=1::CAN:0=1::SUB:0xH000B=0::VAL:A:b0x 62CE*10000_M:b0x 62D0",
-            "STA:0xH2453=1::CAN:0=1::SUB:0xH2453=0::VAL:A:b0x 135B2*10000_M:b0x 135B4",
+            "STA:0xH13595=1::CAN:0=1::SUB:0xH13595=0::VAL:A:b0x 135B2*10000_M:b0x 135B4",
             "STA:0xH834A=1::CAN:0=1::SUB:0xH834A=0::VAL:A:b0x 834C*10000_M:b0x 834E",
             "STA:0xH040D=1::CAN:0=1::SUB:0xH040D=0::VAL:b0x 3D04",
-            "STA:0xH02D4=1::CAN:0=1::SUB:0xH02D4=0::VAL:A:b0x 07F2*10000_M:b0x 07F4",
+            "STA:0xH06CF=1_0xH02D4=1::CAN:0=1::SUB:0xH06CF=0::VAL:A:b0x 07F2*10000_M:b0x 07F4",
             "STA:0xH14E3B>0_0xH1117E>0::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
-            "STA:0xH000F=1::CAN:0=1::SUB:0xH000F=0::VAL:A:b0xH03EC*100_M:b0xH03EB",
+            "STA:0xH0026=1::CAN:0=1::SUB:0xH0026=0::VAL:A:b0xH03EC*100_M:b0xH03EB",
             "STA:0xH1050=1::CAN:0=1::SUB:0xH1050=0::VAL:A:b0xH11D4*100_M:b0xH11D5",
             "STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216",
             "STA:0xHED5C=1::CAN:0=1::SUB:0xHED5C=0::VAL:A:b0xHF04C*1000000_A:b0xHF04D*10000_A:b0xHF04E*100_M:b0xHF04F",
