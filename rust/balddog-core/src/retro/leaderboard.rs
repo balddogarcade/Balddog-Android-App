@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn evaluates_uccops_lifecycle_leaderboard() {
         let mut engine = LeaderboardEngine::new(
-            "STA:0xH14E3B>0_0xH1117E>0::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
+            "STA:0xH14E3B>0_0xH1117E>0_0xH218DE=128::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
         )
         .expect("uccops lboard válido");
 
@@ -298,9 +298,10 @@ mod tests {
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
 
-        // 2. Inicio de partida: 2 vidas, 100 de energía, 4040 puntos (0x40, 0x40 en LE BCD)
+        // 2. Inicio de partida: 2 vidas, 100 de energía, 0x218DE=128, 4040 puntos (0x40, 0x40 en LE BCD)
         ram[0x14E3B] = 2; // P1 Lives (MAME 0xE3E3B)
         ram[0x1117E] = 100; // P1 Energy (MAME 0xE017E)
+        ram[0x218DE] = 128;
         ram[0x14E34] = 0x40;
         ram[0x14E35] = 0x40;
         let out = engine.evaluate_frame(&ram);
@@ -676,24 +677,24 @@ mod tests {
             "STA:0xHB274=1_0xH84D1=12::CAN:0=1::SUB:0xH84D1=16::VAL:A:b0x B374*10000_M:b0x B376",
             "STA:0xH8568=1::CAN:0=1::SUB:0xH8568=0::VAL:A:b0x 85EC*10000_M:b0x 85EE",
             "STA:0xHAC54=1::CAN:0=1::SUB:0xHAC54=0::VAL:A:b0x AC8C*10000_M:b0x AC8E",
-            "STA:0xH125A=1::CAN:0=1::SUB:0xH125A=0::VAL:A:b0x 12C2*10000_M:b0x 12C4",
+            "STA:0xH8F22=1::CAN:0=1::SUB:0xH8F22=0::VAL:A:b0x 12C2*10000_M:b0x 12C4",
             "STA:0xH5AE1=1::CAN:0=1::SUB:0xH5AE1=0::VAL:A:b0x 5BAA*10000_M:b0x 5BAC",
             "STA:0xH86C8=1::CAN:0=1::SUB:0xH86C8=0::VAL:A:b0x 8748*10000_M:b0x 874A",
-            "STA:0xH8155=1::CAN:0=1::SUB:0xH8155=0::VAL:A:b0x 81B6*10000_M:b0x 81B8",
+            "STA:0xH6F9D=8::CAN:0=1::SUB:0xH6F9D!=8::VAL:A:b0x 81B6*10000_M:b0x 81B8",
             "STA:0xH0036=1::CAN:0=1::SUB:0xH0036=0::VAL:A:b0xH0D70*1000000_A:b0xH0D71*10000_A:b0xH0D72*100_M:b0xH0D73",
             "STA:0xH004C=1::CAN:0=1::SUB:0xH004C=0::VAL:A:b0x 0206*10000_M:b0x 0208",
             "STA:0xH0C87=1::CAN:0=1::SUB:0xH0C87=0::VAL:A:b0x 2000*10000_M:b0x 2002",
-            "STA:0xH000B=1::CAN:0=1::SUB:0xH000B=0::VAL:A:b0x 62CE*10000_M:b0x 62D0",
+            "STA:0xH7892=1_0xH000B=1::CAN:0=1::SUB:0xH000B=0::VAL:A:b0x 62CE*10000_M:b0x 62D0",
             "STA:0xH13595=1::CAN:0=1::SUB:0xH13595=0::VAL:A:b0x 135B2*10000_M:b0x 135B4",
             "STA:0xH834A=1::CAN:0=1::SUB:0xH834A=0::VAL:A:b0x 834C*10000_M:b0x 834E",
             "STA:0xH040D=1::CAN:0=1::SUB:0xH040D=0::VAL:b0x 3D04",
             "STA:0xH06CF=1_0xH02D4=1::CAN:0=1::SUB:0xH06CF=0::VAL:A:b0x 07F2*10000_M:b0x 07F4",
-            "STA:0xH14E3B>0_0xH1117E>0::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
+            "STA:0xH14E3B>0_0xH1117E>0_0xH218DE=128::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
             "STA:0xH0026=1::CAN:0=1::SUB:0xH0026=0::VAL:A:b0xH03EC*100_M:b0xH03EB",
             "STA:0xH1050=1::CAN:0=1::SUB:0xH1050=0::VAL:A:b0xH11D4*100_M:b0xH11D5",
             "STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216",
             "STA:0xHED5C=1::CAN:0=1::SUB:0xHED5C=0::VAL:A:b0xHF04C*1000000_A:b0xHF04D*10000_A:b0xHF04E*100_M:b0xHF04F",
-            "STA:0xH0053=1::CAN:0=1::SUB:0xH0053=0::VAL:A:b0x 0810*10000_M:b0x 0812",
+            "STA:0xHDE8E=1::CAN:0=1::SUB:0xHDE8E=0::VAL:A:b0x 0810*10000_M:b0x 0812",
             "STA:0xH00B0=1::CAN:0=1::SUB:0xH00B0=0::VAL:b0x 0104",
             "STA:0xH00A0=1::CAN:0=1::SUB:0xH00A0=0::VAL:b0x 0104",
             "STA:0xH00DE=1::CAN:0=1::SUB:0xH00DE=2::VAL:A:b0x 00DA*10000_M:b0x 00DC",
