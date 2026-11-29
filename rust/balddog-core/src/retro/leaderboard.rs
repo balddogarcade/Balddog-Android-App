@@ -693,7 +693,7 @@ mod tests {
             "STA:0xH14E3B>0_0xH1117E>0::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
             "STA:0xH000F=1::CAN:0=1::SUB:0xH000F=0::VAL:A:b0xH03EC*100_M:b0xH03EB",
             "STA:0xH1050=1::CAN:0=1::SUB:0xH1050=0::VAL:A:b0xH11D4*100_M:b0xH11D5",
-            "STA:0xH04A1=1::CAN:0=1::SUB:0xH04A1=0::VAL:A:b0x 3214*10000_M:b0x 3216",
+            "STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216",
             "STA:0xHED5C=1::CAN:0=1::SUB:0xHED5C=0::VAL:A:b0xHF04C*1000000_A:b0xHF04D*10000_A:b0xHF04E*100_M:b0xHF04F",
             "STA:0xH0053=1::CAN:0=1::SUB:0xH0053=0::VAL:A:b0x 0810*10000_M:b0x 0812",
             "STA:0xH00B0=1::CAN:0=1::SUB:0xH00B0=0::VAL:b0x 0104",
@@ -704,5 +704,43 @@ mod tests {
         for def in defs {
             LeaderboardEngine::new(def).unwrap_or_else(|e| panic!("Falló {def}: {e}"));
         }
+    }
+
+    #[test]
+    fn robocop_lifecycle_stays_active_until_game_over() {
+        let mut engine = LeaderboardEngine::new(
+            "STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216",
+        )
+        .unwrap();
+        let mut ram = vec![0u8; 0x10000];
+
+        // 1. Attract / Boot (0x5B39 = 47)
+        ram[0x5B39] = 47;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+
+        // 2. Start (0x5B39 = 5)
+        ram[0x5B39] = 5;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+
+        // 3. Combate con 3800 pts
+        ram[0x3217] = 0x38;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 3800);
+
+        // 4. Aunque 0x04A1 caiga a 0 en medio de la partida, el tracker sigue activo hasta 4900
+        ram[0x04A1] = 0;
+        ram[0x3217] = 0x49;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 4900);
+
+        // 5. Game Over real (0x5B39 = 47)
+        ram[0x5B39] = 47;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, Some(4900));
     }
 }

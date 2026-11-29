@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Fixed RoboCop (`robocop`) 1CC leaderboard score desynchronization where `0x04A1` dropped to `0` mid-game and triggered `SUB` prematurely (freezing the tracked score while the HUD kept counting) and falsely activated during attract-mode demos; switched `score_config.lboard` to master game-state byte `0x5B39` (`STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216`) in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`057_fix_robocop_score_config.sql`).
+
 ## [0.6.1] - 2026-11-28
 
 ### Fixed
