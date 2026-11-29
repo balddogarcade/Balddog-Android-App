@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-11-29
+
+### Changed
+- Updated `app/src/main/res/drawable-nodpi/logo_text.webp` with the new Neo Geo-inspired logo artwork used across the navigation bar (`MainShellScreen`), startup/preload screen (`AppPreloadScreen`), and authentication screen (`AuthScreen`).
+
 ## [0.6.2] - 2026-11-28
 
 ### Fixed
@@ -183,7 +188,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - P2P Netplay with GGRS rollback, dual-candidate endpoint resolution, and voice chat.
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
-[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.3
 [0.6.2]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.2
 [0.6.1]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.1
 [0.6.0]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.0
