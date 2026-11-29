@@ -1074,7 +1074,7 @@ fun MainShellScreen(
                             painter = painterResource(id = R.drawable.logo_text),
                             contentDescription = "Bald Dog",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.height(34.dp),
+                            modifier = Modifier.height(24.dp),
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
