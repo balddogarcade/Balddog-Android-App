@@ -550,17 +550,18 @@ mod tests {
     #[test]
     fn evaluates_tmnt2_lifecycle_leaderboard() {
         let mut engine =
-            LeaderboardEngine::new("STA:0xH00B0=1::CAN:0=1::SUB:0xH00B0=0::VAL:b0x 0104")
+            LeaderboardEngine::new("STA:0xH00B7=1_0xH00B0=1::CAN:0=1::SUB:0xH00B0=0::VAL:b0x 0104")
                 .expect("tmnt2 lboard válido");
 
         let mut ram = vec![0u8; 43136];
-        // 1. Boot / Attract / Selección: 0x00B0=0
+        // 1. Boot / Attract / Demo: 0x00B0=1 pero 0x00B7=0 no activa STA
+        ram[0x00B0] = 1;
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
 
-        // 2. Inicio de partida: 0x00B0=1, puntaje=5 (0x0005 BCD)
-        ram[0x00B0] = 1;
+        // 2. Inicio de partida: 0x00B7=1 y 0x00B0=1, puntaje=5 (0x0005 BCD)
+        ram[0x00B7] = 1;
         ram[0x0104] = 0x05;
         let out = engine.evaluate_frame(&ram);
         assert!(out.active);
@@ -583,17 +584,18 @@ mod tests {
     #[test]
     fn evaluates_tmnt_lifecycle_leaderboard() {
         let mut engine =
-            LeaderboardEngine::new("STA:0xH00A0=1::CAN:0=1::SUB:0xH00A0=0::VAL:b0x 0104")
+            LeaderboardEngine::new("STA:0xH00B6=1_0xH00A0=1::CAN:0=1::SUB:0xH00A0=0::VAL:b0x 0104")
                 .expect("tmnt lboard válido");
 
         let mut ram = vec![0u8; 22528];
-        // 1. Boot / Attract / Selección: 0x00A0=0
+        // 1. Boot / Attract / Demo: 0x00A0=1 pero 0x00B6=0 no activa STA
+        ram[0x00A0] = 1;
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
 
-        // 2. Inicio de partida: 0x00A0=1, puntaje=9
-        ram[0x00A0] = 1;
+        // 2. Inicio de partida: 0x00B6=1 y 0x00A0=1, puntaje=9
+        ram[0x00B6] = 1;
         ram[0x0104] = 0x09;
         let out = engine.evaluate_frame(&ram);
         assert!(out.active);
@@ -679,7 +681,7 @@ mod tests {
             "STA:0xHAC54=1::CAN:0=1::SUB:0xHAC54=0::VAL:A:b0x AC8C*10000_M:b0x AC8E",
             "STA:0xH8F22=1::CAN:0=1::SUB:0xH8F22=0::VAL:A:b0x 12C2*10000_M:b0x 12C4",
             "STA:0xH5AE1=1::CAN:0=1::SUB:0xH5AE1=0::VAL:A:b0x 5BAA*10000_M:b0x 5BAC",
-            "STA:0xH86C8=1::CAN:0=1::SUB:0xH86C8=0::VAL:A:b0x 8748*10000_M:b0x 874A",
+            "STA:0xH8753=255_0xH86C8=1::CAN:0=1::SUB:0xH86C8=0::VAL:A:b0x 8748*10000_M:b0x 874A",
             "STA:0xH6F9D=8::CAN:0=1::SUB:0xH6F9D!=8::VAL:A:b0x 81B6*10000_M:b0x 81B8",
             "STA:0xH0036=1::CAN:0=1::SUB:0xH0036=0::VAL:A:b0xH0D70*1000000_A:b0xH0D71*10000_A:b0xH0D72*100_M:b0xH0D73",
             "STA:0xH004C=1::CAN:0=1::SUB:0xH004C=0::VAL:A:b0x 0206*10000_M:b0x 0208",
@@ -695,8 +697,8 @@ mod tests {
             "STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216",
             "STA:0xHED5C=1::CAN:0=1::SUB:0xHED5C=0::VAL:A:b0xHF04C*1000000_A:b0xHF04D*10000_A:b0xHF04E*100_M:b0xHF04F",
             "STA:0xHDE8E=1::CAN:0=1::SUB:0xHDE8E=0::VAL:A:b0x 0810*10000_M:b0x 0812",
-            "STA:0xH00B0=1::CAN:0=1::SUB:0xH00B0=0::VAL:b0x 0104",
-            "STA:0xH00A0=1::CAN:0=1::SUB:0xH00A0=0::VAL:b0x 0104",
+            "STA:0xH00B7=1_0xH00B0=1::CAN:0=1::SUB:0xH00B0=0::VAL:b0x 0104",
+            "STA:0xH00B6=1_0xH00A0=1::CAN:0=1::SUB:0xH00A0=0::VAL:b0x 0104",
             "STA:0xH00DE=1::CAN:0=1::SUB:0xH00DE=2::VAL:A:b0x 00DA*10000_M:b0x 00DC",
             "STA:0xH26E4=1::CAN:0=1::SUB:0xH26E4=0::VAL:A:0x 7058*65536_M:0x 705A",
         ];
