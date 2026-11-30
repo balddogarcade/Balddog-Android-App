@@ -244,6 +244,7 @@ fn verify_coin_effect_on_core<C: CoinProbeCore>(core: &C, probe: &CoinProbe) -> 
 #[derive(Default)]
 pub struct PreStartCoinProbe {
     prev_raw_coin: [bool; 4],
+    suppress_until_release: [bool; 4],
     active: Option<CoinProbe>,
 }
 
@@ -272,6 +273,9 @@ impl PreStartCoinProbe {
             let raw_coin = (inputs[port] & RETRO_COIN_MASK) != 0;
             let coin_rising = raw_coin && !self.prev_raw_coin[port];
             self.prev_raw_coin[port] = raw_coin;
+            if !raw_coin {
+                self.suppress_until_release[port] = false;
+            }
 
             if coin_rising {
                 if can_start_probe && self.active.is_none() {
@@ -295,8 +299,14 @@ impl PreStartCoinProbe {
         (started_probe, fallback_rising)
     }
 
-    /// Fuerza el pulso de moneda durante `COIN_PULSE_FRAMES` en sesiones en vivo.
+    /// Fuerza el pulso de moneda durante `COIN_PULSE_FRAMES` en sesiones en vivo y
+    /// suprime `RETRO_COIN_MASK` tras finalizar el probe hasta que se suelte el botón.
     pub fn apply_live_pulse(&self, effective_inputs: &mut [u16; 4]) {
+        for (port, suppressed) in self.suppress_until_release.iter().enumerate() {
+            if *suppressed {
+                effective_inputs[port] &= !RETRO_COIN_MASK;
+            }
+        }
         if let Some(ref probe) = self.active {
             if probe.frame_idx < COIN_PULSE_FRAMES {
                 effective_inputs[probe.port] |= RETRO_COIN_MASK;
@@ -321,6 +331,7 @@ impl PreStartCoinProbe {
         probe.frame_idx += 1;
         if probe.frame_idx >= COIN_PROBE_TOTAL_FRAMES {
             let finished = self.active.take().unwrap();
+            self.suppress_until_release[finished.port] = self.prev_raw_coin[finished.port];
             Some(verify_coin_effect_on_core(core, &finished))
         } else {
             None
@@ -2164,5 +2175,81 @@ mod tests {
         tracker.observe_frame(true, &[RETRO_START_MASK, 0, 0, 0]);
         assert!(tracker.has_player_started());
         assert_eq!(tracker.coins_inserted(), 1);
+    }
+
+    #[test]
+    fn pre_start_coin_probe_suppresses_held_coin_tail_after_probe_finishes() {
+        use super::{CoinProbeCore, PreStartCoinProbe, COIN_PROBE_TOTAL_FRAMES, COIN_PULSE_FRAMES};
+
+        let live_core = MockProbeCore::new(true, true);
+        let mut live_tracker = CoinTracker::new();
+        let mut live_probe = PreStartCoinProbe::new();
+        let mut recorded_frames = Vec::new();
+
+        // Toque continuo de 7 frames (> COIN_PROBE_TOTAL_FRAMES = 5) seguido de 3 frames suelto
+        for f in 0..10 {
+            let raw_inputs = [if f < 7 { RETRO_COIN_MASK } else { 0 }, 0, 0, 0];
+            let mut effective_inputs = raw_inputs;
+            let (_, fallback) =
+                live_probe.begin_frame(&live_core, raw_inputs, !live_tracker.has_player_started());
+            live_probe.apply_live_pulse(&mut effective_inputs);
+            live_probe.record_frame_inputs(effective_inputs);
+            recorded_frames.push(effective_inputs);
+
+            live_core.probe_step(effective_inputs);
+            let skip = !live_tracker.has_player_started() && !fallback.iter().any(|&r| r);
+            let masked = PreStartCoinProbe::tracker_inputs(effective_inputs, skip);
+            live_tracker.observe_frame(false, &masked);
+            if let Some(true) = live_probe.finish_frame(&live_core) {
+                live_tracker.record_verified_coin();
+            }
+        }
+
+        // Solo los primeros COIN_PULSE_FRAMES deben grabarse con RETRO_COIN_MASK;
+        // los frames restantes del toque (3..7) deben quedar en 0 sin fuga tras el probe.
+        for (idx, frame) in recorded_frames.iter().enumerate() {
+            let has_coin = (frame[0] & RETRO_COIN_MASK) != 0;
+            assert_eq!(has_coin, idx < COIN_PULSE_FRAMES, "frame {idx}");
+        }
+        assert_eq!(live_tracker.total_coins_clamped(), 1);
+
+        // Reproducir lo grabado en un verificador headless limpio (verify_replay):
+        // no debe detectar un segundo flanco ni contar 2 créditos.
+        let replay_core = MockProbeCore::new(true, true);
+        let mut replay_tracker = CoinTracker::new();
+        let mut replay_probe = PreStartCoinProbe::new();
+        for frame_inputs in recorded_frames {
+            let (_, fallback) = replay_probe.begin_frame(
+                &replay_core,
+                frame_inputs,
+                !replay_tracker.has_player_started(),
+            );
+            replay_probe.record_frame_inputs(frame_inputs);
+            replay_core.probe_step(frame_inputs);
+            let skip = !replay_tracker.has_player_started() && !fallback.iter().any(|&r| r);
+            let masked = PreStartCoinProbe::tracker_inputs(frame_inputs, skip);
+            replay_tracker.observe_frame(false, &masked);
+            if let Some(true) = replay_probe.finish_frame(&replay_core) {
+                replay_tracker.record_verified_coin();
+            }
+        }
+        assert_eq!(replay_tracker.total_coins_clamped(), 1);
+        assert_eq!(replay_tracker.coins_inserted(), 1);
+
+        // Tras soltar FICHA (frames 7..10 en 0), un nuevo toque vuelve a disparar probe
+        let mut second_effective = [RETRO_COIN_MASK, 0, 0, 0];
+        let (started_second, _) = live_probe.begin_frame(
+            &live_core,
+            second_effective,
+            !live_tracker.has_player_started(),
+        );
+        assert!(started_second);
+        live_probe.apply_live_pulse(&mut second_effective);
+        assert_ne!(second_effective[0] & RETRO_COIN_MASK, 0);
+        // Completar los frames restantes para mantener el mock consistente
+        for _ in 0..(COIN_PROBE_TOTAL_FRAMES - 1) {
+            live_probe.begin_frame(&live_core, [0; 4], true);
+            live_probe.finish_frame(&live_core);
+        }
     }
 }

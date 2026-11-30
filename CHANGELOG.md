@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-11-30
+
+### Fixed
+- Fixed `PreStartCoinProbe` (`rust/balddog-core/src/session.rs`) leaking `RETRO_COIN_MASK` into `.bsv.zst` recordings when holding the coin button for 6+ frames (`> COIN_PROBE_TOTAL_FRAMES`), which split a single press into two coin pulses and caused `verify_replay` to reject valid 1CC runs (e.g., Tumble Pop) with `multiple_credits_detected`.
+
 ## [0.6.4] - 2026-11-29
 
 ### Changed
