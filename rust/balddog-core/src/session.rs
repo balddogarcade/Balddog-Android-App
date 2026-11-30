@@ -73,7 +73,7 @@ pub const RETRO_COIN_MASK: u16 = 1 << 2;
 pub const RETRO_START_MASK: u16 = 1 << 3;
 const COIN_PULSE_FRAMES: usize = 3;
 const COIN_SETTLE_FRAMES: usize = 2;
-const COIN_PROBE_TOTAL_FRAMES: usize = COIN_PULSE_FRAMES + COIN_SETTLE_FRAMES;
+pub const COIN_PROBE_TOTAL_FRAMES: usize = COIN_PULSE_FRAMES + COIN_SETTLE_FRAMES;
 
 /// Rastrea créditos 1CC desde el frame 0 a nivel de bitmasks Libretro (`RETRO_COIN_MASK` y `RETRO_START_MASK`):
 /// - Cuenta toda inserción de moneda (`P1..P4`) desde el arranque, pantalla de título y selección de personaje,
@@ -176,14 +176,14 @@ impl CoinTracker {
     }
 }
 
-struct CoinProbe {
+pub struct CoinProbe {
     port: usize,
     baseline_state: Vec<u8>,
     frame_idx: usize,
     recorded_inputs: [[u16; 4]; COIN_PROBE_TOTAL_FRAMES],
 }
 
-trait CoinProbeCore {
+pub trait CoinProbeCore {
     fn probe_system_ram(&self) -> Option<&[u8]>;
     fn probe_save_state(&self) -> Result<Vec<u8>, CoreError>;
     fn probe_load_state(&self, data: &[u8]) -> Result<(), CoreError>;
@@ -237,6 +237,108 @@ fn verify_coin_effect_on_core<C: CoinProbeCore>(core: &C, probe: &CoinProbe) -> 
         );
     }
     changed
+}
+
+/// Coordina la verificación causal de fichas antes de que P1 pulse `START`,
+/// compartida entre la sesión en vivo (`session.rs`) y el verificador headless (`verify_replay`).
+#[derive(Default)]
+pub struct PreStartCoinProbe {
+    prev_raw_coin: [bool; 4],
+    active: Option<CoinProbe>,
+}
+
+impl PreStartCoinProbe {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active.is_some()
+    }
+
+    /// Detecta flancos ascendentes de `RETRO_COIN_MASK` e inicia un `CoinProbe` si
+    /// `can_start_probe` es verdadero. Devuelve los puertos con flanco detectado cuando
+    /// no se inició probe (útil para extender el pulso en vivo).
+    pub fn begin_frame<C: CoinProbeCore>(
+        &mut self,
+        core: &C,
+        inputs: [u16; 4],
+        can_start_probe: bool,
+    ) -> (bool, [bool; 4]) {
+        let mut started_probe = false;
+        let mut fallback_rising = [false; 4];
+
+        for port in 0..4 {
+            let raw_coin = (inputs[port] & RETRO_COIN_MASK) != 0;
+            let coin_rising = raw_coin && !self.prev_raw_coin[port];
+            self.prev_raw_coin[port] = raw_coin;
+
+            if coin_rising {
+                if can_start_probe && self.active.is_none() {
+                    if let Ok(baseline_state) = core.probe_save_state() {
+                        self.active = Some(CoinProbe {
+                            port,
+                            baseline_state,
+                            frame_idx: 0,
+                            recorded_inputs: [[0; 4]; COIN_PROBE_TOTAL_FRAMES],
+                        });
+                        started_probe = true;
+                    } else {
+                        fallback_rising[port] = true;
+                    }
+                } else if self.active.is_none() {
+                    fallback_rising[port] = true;
+                }
+            }
+        }
+
+        (started_probe, fallback_rising)
+    }
+
+    /// Fuerza el pulso de moneda durante `COIN_PULSE_FRAMES` en sesiones en vivo.
+    pub fn apply_live_pulse(&self, effective_inputs: &mut [u16; 4]) {
+        if let Some(ref probe) = self.active {
+            if probe.frame_idx < COIN_PULSE_FRAMES {
+                effective_inputs[probe.port] |= RETRO_COIN_MASK;
+            } else {
+                effective_inputs[probe.port] &= !RETRO_COIN_MASK;
+            }
+        }
+    }
+
+    /// Registra los inputs efectivos del frame actual dentro del probe activo.
+    pub fn record_frame_inputs(&mut self, inputs: [u16; 4]) {
+        if let Some(ref mut probe) = self.active {
+            probe.recorded_inputs[probe.frame_idx] = inputs;
+        }
+    }
+
+    /// Avanza el probe tras ejecutar el frame en el core. Cuando completa
+    /// `COIN_PROBE_TOTAL_FRAMES`, devuelve `Some(true)` si la moneda modificó la RAM
+    /// o `Some(false)` si fue ignorada por la ROM.
+    pub fn finish_frame<C: CoinProbeCore>(&mut self, core: &C) -> Option<bool> {
+        let probe = self.active.as_mut()?;
+        probe.frame_idx += 1;
+        if probe.frame_idx >= COIN_PROBE_TOTAL_FRAMES {
+            let finished = self.active.take().unwrap();
+            Some(verify_coin_effect_on_core(core, &finished))
+        } else {
+            None
+        }
+    }
+
+    /// Enmascara `RETRO_COIN_MASK` para `CoinTracker::observe_frame` mientras las fichas
+    /// se están validando causalmente con `PreStartCoinProbe`.
+    pub fn tracker_inputs(inputs: [u16; 4], skip_raw_coin_count: bool) -> [u16; 4] {
+        if !skip_raw_coin_count {
+            return inputs;
+        }
+        let mut masked = inputs;
+        for mask in &mut masked {
+            *mask &= !RETRO_COIN_MASK;
+        }
+        masked
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -674,9 +776,8 @@ impl EmulationSession {
                 let mut paused = false;
                 let mut inputs = [0u16; 4];
                 let mut coin_tracker = CoinTracker::new();
-                let mut prev_raw_coin = [false; 4];
                 let mut coin_hold_frames = [0usize; 4];
-                let mut coin_probe: Option<CoinProbe> = None;
+                let mut pre_start_probe = PreStartCoinProbe::new();
                 let mut next_frame_at = Instant::now();
                 let mut fps_window_start = Instant::now();
                 let mut frames_in_window: u32 = 0;
@@ -1103,46 +1204,27 @@ impl EmulationSession {
                         let probe_enabled = eligible && leaderboard.is_some();
                         let mut effective_inputs = inputs;
 
+                        let (started_probe, fallback_rising) = pre_start_probe.begin_frame(
+                            &core,
+                            inputs,
+                            probe_enabled && !coin_tracker.has_player_started(),
+                        );
+                        if started_probe {
+                            stats_clone.coin_verifying.store(true, Ordering::Release);
+                        }
+
                         for port in 0..4 {
-                            let raw_coin = (inputs[port] & RETRO_COIN_MASK) != 0;
-                            let coin_rising = raw_coin && !prev_raw_coin[port];
-                            prev_raw_coin[port] = raw_coin;
-
-                            if coin_rising {
-                                if probe_enabled
-                                    && !coin_tracker.has_player_started()
-                                    && coin_probe.is_none()
-                                {
-                                    if let Ok(baseline_state) = core.save_state_bytes() {
-                                        coin_probe = Some(CoinProbe {
-                                            port,
-                                            baseline_state,
-                                            frame_idx: 0,
-                                            recorded_inputs: [[0; 4]; COIN_PROBE_TOTAL_FRAMES],
-                                        });
-                                        stats_clone.coin_verifying.store(true, Ordering::Release);
-                                    } else {
-                                        coin_hold_frames[port] = COIN_PULSE_FRAMES;
-                                    }
-                                } else if coin_probe.is_none() {
-                                    coin_hold_frames[port] = COIN_PULSE_FRAMES;
-                                }
+                            if fallback_rising[port] {
+                                coin_hold_frames[port] = COIN_PULSE_FRAMES;
                             }
-
                             if coin_hold_frames[port] > 0 {
                                 effective_inputs[port] |= RETRO_COIN_MASK;
                                 coin_hold_frames[port] -= 1;
                             }
                         }
 
-                        if let Some(ref mut probe) = coin_probe {
-                            if probe.frame_idx < COIN_PULSE_FRAMES {
-                                effective_inputs[probe.port] |= RETRO_COIN_MASK;
-                            } else {
-                                effective_inputs[probe.port] &= !RETRO_COIN_MASK;
-                            }
-                            probe.recorded_inputs[probe.frame_idx] = effective_inputs;
-                        }
+                        pre_start_probe.apply_live_pulse(&mut effective_inputs);
+                        pre_start_probe.record_frame_inputs(effective_inputs);
 
                         if eligible {
                             if let Some(ref mut rec) = recorder {
@@ -1152,14 +1234,12 @@ impl EmulationSession {
                         core.set_inputs(effective_inputs);
                         core.run_frame();
 
-                        let mut tracker_inputs = effective_inputs;
                         let skip_raw_coin_count =
                             probe_enabled && !coin_tracker.has_player_started();
-                        if skip_raw_coin_count {
-                            for mask in &mut tracker_inputs {
-                                *mask &= !RETRO_COIN_MASK;
-                            }
-                        }
+                        let tracker_inputs = PreStartCoinProbe::tracker_inputs(
+                            effective_inputs,
+                            skip_raw_coin_count,
+                        );
 
                         if let Some(ref mut lb) = leaderboard {
                             if eligible {
@@ -1175,40 +1255,35 @@ impl EmulationSession {
                             }
                         }
 
-                        if let Some(ref mut probe) = coin_probe {
-                            probe.frame_idx += 1;
-                            if probe.frame_idx >= COIN_PROBE_TOTAL_FRAMES {
-                                let finished_probe = coin_probe.take().unwrap();
-                                let accepted = verify_coin_effect_on_core(&core, &finished_probe);
-                                stats_clone.coin_verifying.store(false, Ordering::Release);
-                                if accepted {
-                                    let credits_used = coin_tracker.record_verified_coin();
+                        if let Some(accepted) = pre_start_probe.finish_frame(&core) {
+                            stats_clone.coin_verifying.store(false, Ordering::Release);
+                            if accepted {
+                                let credits_used = coin_tracker.record_verified_coin();
+                                stats_clone
+                                    .coins_inserted
+                                    .store(coin_tracker.total_coins_clamped(), Ordering::Release);
+                                stats_clone
+                                    .credits_used
+                                    .store(credits_used, Ordering::Release);
+                                if credits_used > 1 {
                                     stats_clone
-                                        .coins_inserted
-                                        .store(coin_tracker.total_coins_clamped(), Ordering::Release);
-                                    stats_clone
-                                        .credits_used
-                                        .store(credits_used, Ordering::Release);
-                                    if credits_used > 1 {
-                                        stats_clone
-                                            .ranking_eligible
-                                            .store(false, Ordering::Release);
-                                        record_log(
-                                            "INFO",
-                                            &format!(
-                                                "Continue detectado (credits_used={credits_used}): ranking deshabilitado y puntaje congelado"
-                                            ),
-                                        );
-                                    }
-                                } else {
-                                    stats_clone
-                                        .rejected_coin_seq
-                                        .fetch_add(1, Ordering::AcqRel);
+                                        .ranking_eligible
+                                        .store(false, Ordering::Release);
                                     record_log(
                                         "INFO",
-                                        "Ficha ignorada por la ROM durante arranque/POST: sin penalización 1CC",
+                                        &format!(
+                                            "Continue detectado (credits_used={credits_used}): ranking deshabilitado y puntaje congelado"
+                                        ),
                                     );
                                 }
+                            } else {
+                                stats_clone
+                                    .rejected_coin_seq
+                                    .fetch_add(1, Ordering::AcqRel);
+                                record_log(
+                                    "INFO",
+                                    "Ficha ignorada por la ROM durante arranque/POST: sin penalización 1CC",
+                                );
                             }
                         }
                     }
@@ -2024,5 +2099,52 @@ mod tests {
 
         assert_eq!(tracker.record_verified_coin(), 2);
         assert_eq!(tracker.total_coins_clamped(), 2);
+    }
+
+    #[test]
+    fn pre_start_coin_probe_ignores_boot_coin_and_counts_single_real_credit() {
+        use super::{CoinProbeCore, PreStartCoinProbe, COIN_PROBE_TOTAL_FRAMES, COIN_PULSE_FRAMES};
+
+        let mut core = MockProbeCore::new(false, true);
+        let mut tracker = CoinTracker::new();
+        let mut probe = PreStartCoinProbe::new();
+
+        // 1) Ficha pulsada durante POST/boot (ignorada por la ROM): 3 frames COIN + 2 settle
+        for f in 0..COIN_PROBE_TOTAL_FRAMES {
+            let inputs = [if f < COIN_PULSE_FRAMES { RETRO_COIN_MASK } else { 0 }, 0, 0, 0];
+            let (_, fallback) = probe.begin_frame(&core, inputs, !tracker.has_player_started());
+            probe.record_frame_inputs(inputs);
+            core.probe_step(inputs);
+            let skip = !tracker.has_player_started() && !fallback.iter().any(|&r| r);
+            let masked = PreStartCoinProbe::tracker_inputs(inputs, skip);
+            tracker.observe_frame(false, &masked);
+            if let Some(true) = probe.finish_frame(&core) {
+                tracker.record_verified_coin();
+            }
+        }
+        assert_eq!(tracker.total_coins_clamped(), 0);
+        assert_eq!(tracker.coins_inserted(), 1);
+
+        // 2) ROM lista en pantalla de título: ficha real + START
+        core.accepts_coin = true;
+        for f in 0..COIN_PROBE_TOTAL_FRAMES {
+            let inputs = [if f < COIN_PULSE_FRAMES { RETRO_COIN_MASK } else { 0 }, 0, 0, 0];
+            let (_, fallback) = probe.begin_frame(&core, inputs, !tracker.has_player_started());
+            probe.record_frame_inputs(inputs);
+            core.probe_step(inputs);
+            let skip = !tracker.has_player_started() && !fallback.iter().any(|&r| r);
+            let masked = PreStartCoinProbe::tracker_inputs(inputs, skip);
+            tracker.observe_frame(false, &masked);
+            if let Some(true) = probe.finish_frame(&core) {
+                tracker.record_verified_coin();
+            }
+        }
+        assert_eq!(tracker.total_coins_clamped(), 1);
+        assert_eq!(tracker.coins_inserted(), 1);
+
+        // 3) P1 pulsa START e inicia la partida
+        tracker.observe_frame(true, &[RETRO_START_MASK, 0, 0, 0]);
+        assert!(tracker.has_player_started());
+        assert_eq!(tracker.coins_inserted(), 1);
     }
 }
