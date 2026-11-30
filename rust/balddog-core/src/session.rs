@@ -2111,7 +2111,16 @@ mod tests {
 
         // 1) Ficha pulsada durante POST/boot (ignorada por la ROM): 3 frames COIN + 2 settle
         for f in 0..COIN_PROBE_TOTAL_FRAMES {
-            let inputs = [if f < COIN_PULSE_FRAMES { RETRO_COIN_MASK } else { 0 }, 0, 0, 0];
+            let inputs = [
+                if f < COIN_PULSE_FRAMES {
+                    RETRO_COIN_MASK
+                } else {
+                    0
+                },
+                0,
+                0,
+                0,
+            ];
             let (_, fallback) = probe.begin_frame(&core, inputs, !tracker.has_player_started());
             probe.record_frame_inputs(inputs);
             core.probe_step(inputs);
@@ -2128,7 +2137,16 @@ mod tests {
         // 2) ROM lista en pantalla de título: ficha real + START
         core.accepts_coin = true;
         for f in 0..COIN_PROBE_TOTAL_FRAMES {
-            let inputs = [if f < COIN_PULSE_FRAMES { RETRO_COIN_MASK } else { 0 }, 0, 0, 0];
+            let inputs = [
+                if f < COIN_PULSE_FRAMES {
+                    RETRO_COIN_MASK
+                } else {
+                    0
+                },
+                0,
+                0,
+                0,
+            ];
             let (_, fallback) = probe.begin_frame(&core, inputs, !tracker.has_player_started());
             probe.record_frame_inputs(inputs);
             core.probe_step(inputs);

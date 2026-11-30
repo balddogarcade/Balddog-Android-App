@@ -204,11 +204,8 @@ fn main() -> ExitCode {
     let mut frames: u64 = 0;
 
     while let Some(frame_inputs) = player.next_frame() {
-        let (_, fallback_rising) = pre_start_probe.begin_frame(
-            &core,
-            frame_inputs,
-            !coin_tracker.has_player_started(),
-        );
+        let (_, fallback_rising) =
+            pre_start_probe.begin_frame(&core, frame_inputs, !coin_tracker.has_player_started());
         pre_start_probe.record_frame_inputs(frame_inputs);
 
         core.set_inputs(frame_inputs);
