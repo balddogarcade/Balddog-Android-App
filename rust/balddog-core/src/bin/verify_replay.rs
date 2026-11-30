@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use balddog_core::retro::core::LibretroCore;
 use balddog_core::retro::leaderboard::LeaderboardEngine;
 use balddog_core::retro::replay::{compute_file_crc32, ReplayPlayer};
-use balddog_core::session::{clear_deterministic_nvram, CoinTracker};
+use balddog_core::session::{clear_deterministic_nvram, CoinTracker, PreStartCoinProbe};
 
 struct CliArgs {
     core: PathBuf,
@@ -198,17 +198,30 @@ fn main() -> ExitCode {
     }
 
     let mut coin_tracker = CoinTracker::new();
+    let mut pre_start_probe = PreStartCoinProbe::new();
     let mut best_score: u64 = 0;
     let mut triggered_score: u64 = 0;
     let mut frames: u64 = 0;
 
     while let Some(frame_inputs) = player.next_frame() {
+        let (_, fallback_rising) = pre_start_probe.begin_frame(
+            &core,
+            frame_inputs,
+            !coin_tracker.has_player_started(),
+        );
+        pre_start_probe.record_frame_inputs(frame_inputs);
+
         core.set_inputs(frame_inputs);
         core.run_frame();
         frames += 1;
+
+        let skip_raw_coin_count =
+            !coin_tracker.has_player_started() && !fallback_rising.iter().any(|&r| r);
+        let tracker_inputs = PreStartCoinProbe::tracker_inputs(frame_inputs, skip_raw_coin_count);
+
         if let Some(ram) = core.system_ram() {
             let out = leaderboard.evaluate_frame(ram);
-            coin_tracker.observe_frame(out.active, &frame_inputs);
+            coin_tracker.observe_frame(out.active, &tracker_inputs);
             if coin_tracker.has_player_started() {
                 if out.current_score > best_score {
                     best_score = out.current_score;
@@ -220,7 +233,11 @@ fn main() -> ExitCode {
                 }
             }
         } else {
-            coin_tracker.observe_frame(false, &frame_inputs);
+            coin_tracker.observe_frame(false, &tracker_inputs);
+        }
+
+        if let Some(true) = pre_start_probe.finish_frame(&core) {
+            coin_tracker.record_verified_coin();
         }
     }
 
