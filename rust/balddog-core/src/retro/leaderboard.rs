@@ -740,14 +740,26 @@ mod tests {
 
     #[test]
     fn evaluates_tetrisp_lifecycle_leaderboard() {
-        let mut engine =
-            LeaderboardEngine::new("STA:0xH0C11C>0::CAN:0=1::SUB:0xH0C11C=0::VAL:0xX0CC98")
-                .expect("tetrisp lboard válido");
+        let lboard = "STA:0xH0C11C>=2_0xH0C11C<=3::CAN:0=1::SUB:0xH0C11C=0::VAL:0xX0CC98";
+        let mut engine = LeaderboardEngine::new(lboard).expect("tetrisp lboard válido");
 
         let mut ram = vec![0u8; 1041664];
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
+
+        // POST / RAM test de arranque (0x55 en toda la RAM -> 0x55555555 = 1,431,655,765)
+        ram[0x0C11C] = 0x55;
+        ram[0x0CC98..0x0CC9C].copy_from_slice(&0x5555_5555u32.to_le_bytes());
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, None);
+
+        // Limpieza tras POST
+        ram[0x0C11C] = 0;
+        ram[0x0CC98..0x0CC9C].copy_from_slice(&0u32.to_le_bytes());
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
 
         // Partida activa en Puzzle Mode (0x0C11C=3), puntaje = 63600 (u32_le en 0x0CC98)
         ram[0x0C11C] = 3;
@@ -764,9 +776,7 @@ mod tests {
         assert_eq!(out.triggered_score, Some(63600));
 
         // Partida activa en Normal Mode (0x0C11C=2), puntaje = 100
-        let mut engine_normal =
-            LeaderboardEngine::new("STA:0xH0C11C>0::CAN:0=1::SUB:0xH0C11C=0::VAL:0xX0CC98")
-                .expect("tetrisp lboard válido");
+        let mut engine_normal = LeaderboardEngine::new(lboard).expect("tetrisp lboard válido");
         ram[0x0C11C] = 0;
         let _ = engine_normal.evaluate_frame(&ram);
         ram[0x0C11C] = 2;

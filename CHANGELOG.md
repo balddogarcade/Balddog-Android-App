@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-12-01
+
+### Fixed
+- Tightened **Tetris Plus** (`tetrisp`) 1CC leaderboard start condition (`071_fix_tetrisp_boot_ram_test.sql` and `rust/balddog-core/src/retro/leaderboard.rs`) to `STA:0xH0C11C>=2_0xH0C11C<=3` so the initial Mega System 32 POST/RAM test (`0x55` / `0x55555555` = `1,431,655,765`) no longer triggers a false active run on boot.
+
 ## [0.6.10] - 2026-12-01
 
 ### Fixed
