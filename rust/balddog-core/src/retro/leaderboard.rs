@@ -674,6 +674,98 @@ mod tests {
     }
 
     #[test]
+    fn evaluates_pang_lifecycle_leaderboard() {
+        let mut engine = LeaderboardEngine::new(
+            "STA:0xH000A=1_0xH1B50=1::CAN:0=1::SUB:0xH000A=0::VAL:A:b0xH023C*10000000_A:b0xH023D*100000_A:b0xH023E*1000_M:b0xH023F*10",
+        )
+        .expect("pang lboard válido");
+
+        let mut ram = vec![0u8; 22528];
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, None);
+
+        // Partida activa: 0x000A=1, 0x1B50=1, puntaje = 4550 (BCD 0x00, 0x00, 0x04, 0x55 * 10)
+        ram[0x000A] = 1;
+        ram[0x1B50] = 1;
+        ram[0x023E] = 0x04;
+        ram[0x023F] = 0x55;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 4550);
+        assert_eq!(out.triggered_score, None);
+
+        // Game Over: 0x000A=0 -> dispara SUB con 4550
+        ram[0x000A] = 0;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, Some(4550));
+    }
+
+    #[test]
+    fn evaluates_atetris_lifecycle_leaderboard() {
+        let mut engine = LeaderboardEngine::new(concat!(
+            "STA:0xH10C2=1::CAN:0=1::SUB:0xH10C2=0::VAL:",
+            "Q:0xH0D92>=48_Q:0xH0D94=13_B:v48_M:0xH0D92",
+            "$Q:0xH0D92>=48_Q:0xH0D94>=48_Q:0xH0D96=13_A:0xH0D92*10_B:v480_B:v48_M:0xH0D94",
+            "$Q:0xH0D92>=48_Q:0xH0D96>=48_Q:0xH0D98=13_A:0xH0D92*100_B:v4800_A:0xH0D94*10_B:v480_B:v48_M:0xH0D96",
+            "$Q:0xH0D92>=48_Q:0xH0D98>=48_Q:0xH0D9A=13_A:0xH0D92*1000_B:v48000_A:0xH0D94*100_B:v4800_A:0xH0D96*10_B:v480_B:v48_M:0xH0D98",
+            "$Q:0xH0D92>=48_Q:0xH0D9A>=48_Q:0xH0D9C=13_A:0xH0D92*10000_B:v480000_A:0xH0D94*1000_B:v48000_A:0xH0D96*100_B:v4800_A:0xH0D98*10_B:v480_B:v48_M:0xH0D9A",
+            "$Q:0xH0D92>=48_Q:0xH0D9C>=48_Q:0xH0D9E=13_A:0xH0D92*100000_B:v4800000_A:0xH0D94*10000_B:v480000_A:0xH0D96*1000_B:v48000_A:0xH0D98*100_B:v4800_A:0xH0D9A*10_B:v480_B:v48_M:0xH0D9C"
+        ))
+        .expect("atetris lboard válido");
+
+        let mut ram = vec![0x0Du8; 8448];
+        ram[0x10C2] = 0;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, None);
+
+        // Partida activa: 0x10C2=1, puntaje = 127 ("127" en 0x0D92, 0x0D94, 0x0D96)
+        ram[0x10C2] = 1;
+        ram[0x0D92] = b'1';
+        ram[0x0D94] = b'2';
+        ram[0x0D96] = b'7';
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 127);
+        assert_eq!(out.triggered_score, None);
+
+        // Game Over: 0x10C2=0 -> dispara SUB con 127
+        ram[0x10C2] = 0;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, Some(127));
+    }
+
+    #[test]
+    fn evaluates_tetrisp_lifecycle_leaderboard() {
+        let mut engine = LeaderboardEngine::new(
+            "STA:0xH0CCD4=1::CAN:0=1::SUB:0xH0CCD4=0::VAL:0xX0CC98",
+        )
+        .expect("tetrisp lboard válido");
+
+        let mut ram = vec![0u8; 1041664];
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, None);
+
+        // Partida activa: 0x0CCD4=1, puntaje = 18900 (u32_le en 0x0CC98)
+        ram[0x0CCD4] = 1;
+        ram[0x0CC98..0x0CC9C].copy_from_slice(&18900u32.to_le_bytes());
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 18900);
+        assert_eq!(out.triggered_score, None);
+
+        // Game Over: 0x0CCD4=0 -> dispara SUB con 18900
+        ram[0x0CCD4] = 0;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, Some(18900));
+    }
+
+    #[test]
     fn parses_all_cps_family_leaderboard_expressions() {
         let defs = [
             "STA:0xHB274=1_0xH84D1=12::CAN:0=1::SUB:0xH84D1=16::VAL:A:b0x B374*10000_M:b0x B376",

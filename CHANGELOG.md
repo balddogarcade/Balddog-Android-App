@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-01
+
 ### Added
+- Added 4 new arcade titles to the catalog (`065_add_pang_and_tetris_games.sql`): `pang` (*Pang (World)*), `atetris` (*Tetris (Atari)*), `tetrisp` (*Tetris Plus*) with verified 1CC `rcheevos` leaderboards (`rust/balddog-core/src/retro/leaderboard.rs`), and `tetrisp2` (*Tetris Plus 2*) in free-play mode without ranking, along with optimized WebP covers and IPFS ROM/artwork assets.
 - Database schema and RPC migrations for Flow Chile Supporter membership (`062_flow_subscriptions.sql`, `063_get_supporter_usernames_rpc.sql`, and `064_supporter_prepaid_months.sql` adding `profiles.is_supporter`, `supporter_since`, `supporter_period_start`, `supporter_expires_at`, and `get_supporter_usernames`).
 - Added `flow-payments` agent skill (`.agents/skills/flow-payments/SKILL.md`) and integration documentation (`docs/FLOW_PAYMENTS.md`).
 
