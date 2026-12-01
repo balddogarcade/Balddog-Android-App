@@ -741,7 +741,7 @@ mod tests {
     #[test]
     fn evaluates_tetrisp_lifecycle_leaderboard() {
         let mut engine =
-            LeaderboardEngine::new("STA:0xH0CCD4=1::CAN:0=1::SUB:0xH0CCD4=0::VAL:0xX0CC98")
+            LeaderboardEngine::new("STA:0xH0CCD4=1::CAN:0=1::SUB:0xH0CCD4=0::VAL:0xX0CC98*2")
                 .expect("tetrisp lboard válido");
 
         let mut ram = vec![0u8; 1041664];
@@ -749,19 +749,19 @@ mod tests {
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
 
-        // Partida activa: 0x0CCD4=1, puntaje = 18900 (u32_le en 0x0CC98)
+        // Partida activa: 0x0CCD4=1, valor interno = 20100 (u32_le en 0x0CC98) -> puntaje real = 40200
         ram[0x0CCD4] = 1;
-        ram[0x0CC98..0x0CC9C].copy_from_slice(&18900u32.to_le_bytes());
+        ram[0x0CC98..0x0CC9C].copy_from_slice(&20100u32.to_le_bytes());
         let out = engine.evaluate_frame(&ram);
         assert!(out.active);
-        assert_eq!(out.current_score, 18900);
+        assert_eq!(out.current_score, 40200);
         assert_eq!(out.triggered_score, None);
 
-        // Game Over: 0x0CCD4=0 -> dispara SUB con 18900
+        // Game Over: 0x0CCD4=0 -> dispara SUB con 40200
         ram[0x0CCD4] = 0;
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
-        assert_eq!(out.triggered_score, Some(18900));
+        assert_eq!(out.triggered_score, Some(40200));
     }
 
     #[test]

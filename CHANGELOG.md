@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-01
+
+### Fixed
+- Fixed **Tetris Plus** (`tetrisp`) 1CC leaderboard score expression (`068_fix_tetrisp_lboard_score.sql` and `rust/balddog-core/src/retro/leaderboard.rs`) by multiplying `0xX0CC98` by `2` (`VAL:0xX0CC98*2`), matching the actual `1P SCORE` displayed in-game instead of reporting half the score.
+
 ## [0.6.7] - 2026-12-01
 
 ### Changed
