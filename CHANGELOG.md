@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-01
+
+### Changed
+- Routed IPFS game cover and gallery image requests through the Cloudflare Edge Image Proxy (`https://bald.dog/api/img?...&f=webp`) via `IpfsImageUrlResolver` (`app/src/main/java/dog/bald/arcade/data/IpfsImageUrlResolver.kt`) with bucketed `widthHint` sizing (`640` in gallery cards, `1080` in lightbox) and automatic fallback to the direct HTTPS gateway URL inside `RemoteImageCache.load()` (`GameCoverImage.kt`, `GameDetailHeader.kt`, `GameDetailGallery.kt`), covered by `IpfsImageUrlResolverTest`.
+
 ## [0.6.6] - 2026-12-01
 
 ### Added
@@ -206,6 +211,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
 [Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.4...HEAD
+[0.6.7]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.7
+[0.6.6]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.6
+[0.6.5]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.5
 [0.6.4]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.4
 [0.6.3]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.3
 [0.6.2]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.2
