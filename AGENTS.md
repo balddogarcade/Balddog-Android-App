@@ -282,6 +282,7 @@ Al implementar nuevas funcionalidades, pantallas, flujos de red/netplay, audio, 
    - Guía técnica completa: [docs/CRASHLYTICS_AND_DIAGNOSTICS.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/CRASHLYTICS_AND_DIAGNOSTICS.md).
    - Analítica (GA4): Toda nueva pantalla, tab, overlay o acción clave debe instrumentarse en `dog.bald.arcade.diagnostics.AnalyticsHelper` (`logScreenView` + eventos tipados sin PII, saneados a ≤ 100 chars en paridad con `Balddog-Main-Webpage`) y cubrirse en `AnalyticsHelperTest.kt`; guía en [docs/ANALYTICS.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/ANALYTICS.md).
    - Rendimiento: Usa `dog.bald.arcade.diagnostics.PerformanceHelper` para trazas personalizadas; guía en [docs/PERFORMANCE.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/PERFORMANCE.md).
+   - Imágenes IPFS: Toda descarga remota de portadas o galerías en `RemoteImageCache` **DEBE** pasar por `IpfsImageUrlResolver.resolve(url, widthHint)` para usar el edge proxy WebP (`https://bald.dog/api/img`) con fallback automático a la URL directa; no deshabilitar el fallback ni romper la clave estable de caché local.
    - Runbook operativo (build de símbolos, `logcat` `balddog-panic`, consulta en Firebase): `.agents/skills/crashlytics-diagnostics/SKILL.md`.
 
 ---

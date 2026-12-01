@@ -81,6 +81,7 @@ Tu desempeño en los distintos juegos del catálogo construye tu reputación glo
   - Carga dinámica del core `libfbneo_libretro.so` mediante `libloading`.
   - Renderizado de video con `wgpu` conectado directamente a la superficie nativa de Android (`Surface` / `ANativeWindow` vía JNI).
   - Audio de baja latencia con `oboe` y *ring buffer* (`ringbuf`).
+- **Imágenes IPFS en Edge (`IpfsImageUrlResolver` + `RemoteImageCache`)**: Portadas y galerías en formato WebP redimensionado vía `https://bald.dog/api/img` (caché global en Cloudflare Edge) con fallback automático a gateways IPFS y caché local LRU en memoria/disco.
 - **Gestión de ROMs (`IpfsRomManager`)**:
   - Descargas desde IPFS con verificación estricta de integridad (`sha256` / `crc32`) según el catálogo definido en Supabase (las ROMs incluyen los archivos BIOS necesarios dentro de su `.zip`).
 - **Controles adaptativos**:
