@@ -114,6 +114,26 @@ print(f'SHA256:   {sha}')
 " /ruta/a/tu/rom.zip
 ```
 
+### 3.3 Pre-validación automatizada de arranque y exposición de `SYSTEM_RAM`
+Antes de subir un lote de ROMs a Pinata o invertir tiempo en ingeniería inversa, ejecuta `ram_probe` en modo `--scan` (pasando `/tmp /tmp` como `system_dir` y `save_dir`) para verificar compatibilidad con `fbneo_libretro.so` y confirmar si el driver expone `RETRO_MEMORY_SYSTEM_RAM`:
+
+```bash
+cargo build --manifest-path rust/Cargo.toml --example ram_probe
+./rust/target/debug/examples/ram_probe \
+  /tmp/fbneo-linux/src/burner/libretro/fbneo_libretro.so \
+  /ruta/a/tu/rom.zip \
+  /tmp /tmp \
+  --scan /tmp/scan_out
+```
+
+Criterio rápido de clasificación:
+- **`SYSTEM_RAM > 0` y bytes activos > 0**: Apto para leaderboard 1CC (ej. `pang`: 22,528 bytes; `atetris`: 8,448 bytes; `tetrisp`: 1,041,664 bytes).
+- **`SYSTEM_RAM == 0`**: El driver de FBNeo no expone memoria RAM vía `RETRO_MEMORY_SYSTEM_RAM` (ej. `tetfight`). Solo puede integrarse en modo libre sin ranking (`score_config = NULL`).
+- **Pocos bytes activos tras 600 frames**: El juego tarda más en bootear o está esperando en pantalla de advertencia/test (ej. `tetrisp2`). Conviene probarlo visualmente en RetroArch:
+  ```bash
+  retroarch -L /tmp/fbneo-linux/src/burner/libretro/fbneo_libretro.so /ruta/a/tu/rom.zip
+  ```
+
 ---
 
 ## 4. Paso 2: Subida y Fijación en IPFS (Pinata Cloud)
@@ -264,6 +284,13 @@ El estándar RetroAchievements (`rcheevos`) adoptado por bald.dog utiliza cadena
     `VAL:A:0x <OFFSET_HI>*65536_M:0x <OFFSET_LO>`
   - **Byte simple BCD**:
     `VAL:b0xH<OFFSET>`
+  - **Dígitos ASCII en VRAM (ancho variable, ej. `atetris`)**:
+    Cuando el puntaje no existe como entero ni BCD en Work RAM sino como caracteres ASCII (`'0'..'9'`, `0x30..0x39`) terminados en un marcador de espacio (ej. `0x0D` = `13`), se usan grupos alternativos (`$`) con `Q:` (*MeasuredIf*) y `B:v<const>` (*SubSource*):
+    ```text
+    VAL:Q:0xH0D92>=48_Q:0xH0D94=13_B:v48_M:0xH0D92$Q:0xH0D92>=48_Q:0xH0D94>=48_Q:0xH0D96=13_A:0xH0D92*10_B:v480_B:v48_M:0xH0D94
+    ```
+  - **Verificación visual con capturas `.ppm` → `.png`**:
+    Al auditar con `ram_probe` (o un harness de `LibretroCore`), guarda el framebuffer `.ppm` en el mismo frame del snapshot de RAM y conviértelo a `.png` con Pillow (`Image.open(...).save(...)`) para confirmar el puntaje exacto dibujado en pantalla y descartar falsos candidatos.
 
 ### 6.4 Prevención de Falsos Positivos de Continue (CoinTracker) y Validación de Ciclo de Vida Completo
 
