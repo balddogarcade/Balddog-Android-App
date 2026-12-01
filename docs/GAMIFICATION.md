@@ -52,14 +52,16 @@ Cada juego del catálogo que posea leaderboard activo (`score_config.lboard` no 
 
 ## 4. Rangos Arcade (Progresión por Puntos Globales)
 
-| Rango | Umbral mínimo (`global_points`) |
-| :--- | :--- |
-| **Novato** | `0` pts |
-| **Retador** | `150` pts |
-| **Luchador** | `450` pts |
-| **Maestro** | `900` pts |
-| **Gran Maestro** | `1,500` pts |
-| **Leyenda** | `2,000` pts |
+| Rango | Emoji | Umbral mínimo (`global_points`) |
+| :--- | :--- | :--- |
+| **Novato** | 🍼 | `0` pts |
+| **Retador** | 🏹 | `150` pts |
+| **Luchador** | ✊ | `450` pts |
+| **Maestro** | 🥋 | `900` pts |
+| **Gran Maestro** | 🧙‍♂️ | `1,500` pts |
+| **Leyenda** | 🎸 | `2,000` pts |
+
+> En la interfaz web, el emoji del rango se muestra junto al nombre de usuario (como segundo emoji después de `👑` cuando el usuario es Supporter).
 
 ---
 
