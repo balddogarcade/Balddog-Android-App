@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-12-01
+
+### Fixed
+- Reverted the `*2` multiplier in **Tetris Plus** (`tetrisp`) leaderboard expression (`069_revert_tetrisp_x2.sql` and `rust/balddog-core/src/retro/leaderboard.rs`) back to `VAL:0xX0CC98` so the web and Android HUDs do not double `1P SCORE` (e.g., showing `40,200` when `1P SCORE` is `20,100`).
+
 ## [0.6.8] - 2026-12-01
 
 ### Fixed
