@@ -408,5 +408,6 @@ Cuando el usuario solicite reiniciar, limpiar o poner en cero las estadísticas 
 
 ## Protocolo de Pagos y Suscripciones (Flow Chile)
 
-1. **Skill y documentación:** Antes de implementar flujos de pago, enrolamiento de tarjetas o suscripciones con Flow Chile, consulta `.agents/skills/flow-payments/SKILL.md` y [docs/FLOW_PAYMENTS.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/FLOW_PAYMENTS.md).
-2. **Invariante de Seguridad:** **NUNCA** expongas `FLOW_SANDBOX_API_SECRET` ni `FLOW_API_SECRET` en el código de la app Android (APK) ni en commits. Toda firma `HMAC-SHA256` debe ejecutarse en el backend.
+1. **Skill y documentación:** Antes de implementar o consultar flujos de pago y membresía Supporter (`👑`) con Flow Chile, consulta `.agents/skills/flow-payments/SKILL.md` y [docs/FLOW_PAYMENTS.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/FLOW_PAYMENTS.md).
+2. **Invariante de Seguridad:** **NUNCA** expongas `FLOW_SANDBOX_API_SECRET`, `FLOW_PROD_API_SECRET` ni `FLOW_API_SECRET` en el código de la app Android (APK) ni en commits. Toda firma `HMAC-SHA256` se ejecuta en el backend (`Balddog-Main-Webpage`).
+3. **Migraciones de referencia:** `062_flow_subscriptions.sql`, `063_get_supporter_usernames_rpc.sql` y `064_supporter_prepaid_months.sql` (`profiles.is_supporter`, `supporter_period_start`, `supporter_expires_at`).

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Database schema and RPC migrations for Flow Chile Supporter membership (`062_flow_subscriptions.sql`, `063_get_supporter_usernames_rpc.sql`, and `064_supporter_prepaid_months.sql` adding `profiles.is_supporter`, `supporter_since`, `supporter_period_start`, `supporter_expires_at`, and `get_supporter_usernames`).
+- Added `flow-payments` agent skill (`.agents/skills/flow-payments/SKILL.md`) and integration documentation (`docs/FLOW_PAYMENTS.md`).
+
 ## [0.6.5] - 2026-11-30
 
 ### Fixed

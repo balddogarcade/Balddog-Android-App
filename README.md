@@ -239,7 +239,7 @@ Aplica las migraciones ubicadas en `supabase/migrations/` a tu proyecto de Supab
 15. `supabase/migrations/021_rankings_and_gamification_rpcs.sql` — Rankings globales, puntos y RPCs de gamificación.
 16. `supabase/migrations/022_security_and_consistency_fixes.sql` — Endurecimiento consolidado de RLS, privilegios `SECURITY DEFINER` y correcciones anti-cheat.
 17. `supabase/migrations/023_harden_replay_sha256_and_room_messages_rls.sql` — Unicidad de `SHA-256` en replays y endurecimiento RLS de `room_messages`.
-18. `supabase/migrations/024_*`..`038_harden_leaderboards_privacy_and_indexes.sql` — Ajustes de `score_config` (`uccops`, `dino`, `simpsons`, `mslug3`, `snowbros`), Google OAuth y verificación de correo, RPCs públicas de estadísticas/perfiles/replays, metadatos de Arcade Database y portadas IPFS, limpieza automática de salas con `pg_cron` y endurecimiento de seguridad/privacidad.
+18. `supabase/migrations/024_*`..`064_supporter_prepaid_months.sql` — Ajustes de `score_config` (`uccops`, `dino`, `simpsons`, `mslug3`, `snowbros`), Google OAuth y verificación de correo, RPCs públicas de estadísticas/perfiles/replays, metadatos de Arcade Database y portadas IPFS, limpieza automática de salas con `pg_cron`, endurecimiento de seguridad/privacidad y esquema/RPCs de membresía **Supporter (`👑`)** con Flow Chile (`062`–`064`).
 
 ---
 
@@ -255,6 +255,7 @@ Aplica las migraciones ubicadas en `supabase/migrations/` a tu proyecto de Supab
 - **[Referencia de API Arcade Database](docs/ARCADE_DATABASE_API_REFERENCE.md)**: Endpoints y esquema de 34 campos para enriquecer `public.games` mediante `scripts/enrich-games-metadata.py` (con respaldo de imágenes en Pinata/IPFS).
 - **[Google Analytics para Firebase (GA4)](docs/ANALYTICS.md)**: Instrumentación de eventos sin PII (`AnalyticsHelper`) y verificación en tiempo real con Firebase DebugView.
 - **[Firebase Performance Monitoring](docs/PERFORMANCE.md)**: Trazas personalizadas (`PerformanceHelper`) para arranque de ROMs y cuellos de botella en sincronización P2P.
+- **[Pagos y Membresía Supporter (Flow Chile)](docs/FLOW_PAYMENTS.md)**: Arquitectura backend-signed `HMAC-SHA256`, abonos mensuales acumulables (`POST /payment/create`), migraciones `062`–`064` y cumplimiento normativo en Chile.
 
 ---
 
