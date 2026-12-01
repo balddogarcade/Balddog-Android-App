@@ -740,10 +740,9 @@ mod tests {
 
     #[test]
     fn evaluates_tetrisp_lifecycle_leaderboard() {
-        let mut engine = LeaderboardEngine::new(
-            "STA:0xH0CCD4=1::CAN:0=1::SUB:0xH0CCD4=0::VAL:0xX0CC98",
-        )
-        .expect("tetrisp lboard válido");
+        let mut engine =
+            LeaderboardEngine::new("STA:0xH0CCD4=1::CAN:0=1::SUB:0xH0CCD4=0::VAL:0xX0CC98")
+                .expect("tetrisp lboard válido");
 
         let mut ram = vec![0u8; 1041664];
         let out = engine.evaluate_frame(&ram);
