@@ -41,6 +41,7 @@ internal fun RemoteImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    widthHint: Int = 640,
 ) {
     val context = LocalContext.current
     val state by produceState<RemoteImageState>(
@@ -61,7 +62,7 @@ internal fun RemoteImage(
             return@produceState
         }
         value = RemoteImageState.Loading
-        val loaded = RemoteImageCache.load(context, url)
+        val loaded = RemoteImageCache.load(context, url, widthHint)
         value = if (loaded != null) RemoteImageState.Success(loaded) else RemoteImageState.Error
     }
 

@@ -65,6 +65,7 @@ fun GameDetailGallery(
                     url = item.url,
                     contentDescription = "${game.title} ${item.label}",
                     contentScale = ContentScale.Crop,
+                    widthHint = 640,
                     modifier =
                         Modifier
                             .size(width = 160.dp, height = 112.dp)
@@ -92,6 +93,7 @@ fun GameDetailGallery(
                     url = item.url,
                     contentDescription = item.label,
                     contentScale = ContentScale.Fit,
+                    widthHint = 1080,
                     modifier =
                         Modifier
                             .fillMaxWidth()

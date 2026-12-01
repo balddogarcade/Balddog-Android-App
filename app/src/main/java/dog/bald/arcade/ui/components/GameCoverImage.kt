@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dog.bald.arcade.data.GameDto
+import dog.bald.arcade.data.IpfsImageUrlResolver
 import dog.bald.arcade.data.NetworkClientProvider
 import dog.bald.arcade.ui.theme.CharcoalBorder
 import dog.bald.arcade.ui.theme.GraphiteSurface
@@ -88,8 +89,14 @@ internal object RemoteImageCache {
     suspend fun load(
         context: Context,
         url: String,
+        widthHint: Int = 640,
     ): ImageBitmap? {
-        if (!NetworkClientProvider.isHttpsUrl(url)) return null
+        val resolved = IpfsImageUrlResolver.resolve(url, widthHint)
+        val candidateUrls =
+            listOfNotNull(resolved.primaryUrl, resolved.fallbackUrl)
+                .filter { NetworkClientProvider.isHttpsUrl(it) }
+                .distinct()
+        if (candidateUrls.isEmpty()) return null
         memoryCache.get(url)?.let { return it }
         val lock = inFlightLocks.computeIfAbsent(url) { Mutex() }
         return try {
@@ -109,19 +116,27 @@ internal object RemoteImageCache {
                         }
 
                         val tmp = File(cacheDir, "${cacheFile.name}.tmp")
-                        val req = Request.Builder().url(url).build()
-                        val downloadedOk =
-                            try {
-                                httpClient.newCall(req).execute().use { resp ->
-                                    if (!resp.isSuccessful) return@use false
-                                    val body = resp.body ?: return@use false
-                                    if (body.contentLength() > MAX_IMAGE_BYTES) return@use false
-                                    streamToFileBounded(body.byteStream(), tmp, MAX_IMAGE_BYTES)
+                        var downloadedOk = false
+                        for (candidateUrl in candidateUrls) {
+                            val req = Request.Builder().url(candidateUrl).build()
+                            val attemptOk =
+                                try {
+                                    httpClient.newCall(req).execute().use { resp ->
+                                        if (!resp.isSuccessful) return@use false
+                                        val body = resp.body ?: return@use false
+                                        if (body.contentLength() > MAX_IMAGE_BYTES) return@use false
+                                        streamToFileBounded(body.byteStream(), tmp, MAX_IMAGE_BYTES)
+                                    }
+                                } catch (_: Throwable) {
+                                    tmp.delete()
+                                    false
                                 }
-                            } catch (t: Throwable) {
-                                tmp.delete()
-                                throw t
+                            if (attemptOk) {
+                                downloadedOk = true
+                                break
                             }
+                            tmp.delete()
+                        }
                         if (!downloadedOk) {
                             tmp.delete()
                             return@runCatching null
@@ -214,6 +229,7 @@ fun GameCoverImage(
     shape: Shape = RectangleShape,
     backgroundColor: Color = GraphiteSurface,
     showBorder: Boolean = true,
+    widthHint: Int = 640,
 ) {
     val context = LocalContext.current
     val resolvedUrl = coverUrl?.takeIf { it.isNotBlank() } ?: CoverUrlRegistry.resolve(slug)
@@ -235,7 +251,7 @@ fun GameCoverImage(
             return@produceState
         }
         value = RemoteImageState.Loading
-        val loaded = RemoteImageCache.load(context, resolvedUrl)
+        val loaded = RemoteImageCache.load(context, resolvedUrl, widthHint)
         value = if (loaded != null) RemoteImageState.Success(loaded) else RemoteImageState.Error
     }
 
