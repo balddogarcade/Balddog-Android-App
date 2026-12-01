@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-01
+
+### Fixed
+- Fixed **Tetris Plus** (`tetrisp`) 1CC leaderboard state flag (`070_fix_tetrisp_state_flag.sql` and `rust/balddog-core/src/retro/leaderboard.rs`), replacing `0xH0CCD4` (which stayed `0` in Normal Mode and dropped to `0` mid-run in Puzzle Mode around 20,100 points) with `STA:0xH0C11C>0` and `SUB:0xH0C11C=0` (`0` in boot/attract/Game Over, `2` in Normal Mode, `3` in Puzzle Mode).
+
 ## [0.6.9] - 2026-12-01
 
 ### Fixed
