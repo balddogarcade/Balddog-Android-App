@@ -646,18 +646,18 @@ dependencies = [
 
 [[package]]
 name = "ggrs"
-version = "0.10.2"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16959a36a15a12187f6a90ad822273695b8ed190fece8f6a5d02d4550646a53e"
+checksum = "672a16c1d778ad2d7a6218700ba0863a9e510e9446b08f3644460a9884aed048"
 dependencies = [
  "bincode",
  "bitfield-rle",
- "bytemuck",
  "instant",
  "js-sys",
  "parking_lot",
  "rand",
  "serde",
+ "tracing",
 ]
 
 [[package]]

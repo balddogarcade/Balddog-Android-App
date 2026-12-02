@@ -9,7 +9,7 @@ description = "LAN and GGRS P2P rollback netplay transport for bald.dog ARCADE A
 [dependencies]
 thiserror.workspace = true
 serde.workspace = true
-ggrs = "0.10"
+ggrs = "0.13"
 bincode = "1.3"
 bytemuck = { version = "1.16", features = ["derive"] }
 opus = "0.4"
