@@ -36,12 +36,13 @@ jobs:
             echo "has_pending=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          COUNT=$(curl -sS -G "${SUPABASE_URL%/}/rest/v1/high_scores" \
+          RESPONSE=$(curl -sS -G "${SUPABASE_URL%/}/rest/v1/high_scores" \
             --data-urlencode "select=id" \
             --data-urlencode "verification_status=in.(pending,verifying)" \
             --data-urlencode "limit=1" \
             -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" | python3 -c "import sys, json; data = json.load(sys.stdin); print(len(data) if isinstance(data, list) else 0)")
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}")
+          COUNT=$(printf '%s' "$RESPONSE" | python3 -c "import sys, json; data = json.load(sys.stdin); print(len(data) if isinstance(data, list) else 0)")
           if [ "$COUNT" -gt 0 ]; then
             echo "has_pending=true" >> "$GITHUB_OUTPUT"
           else
