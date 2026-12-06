@@ -221,26 +221,7 @@ BALDDOG_KEY_PASSWORD=tu_key_password
 
 ### 3. Base de datos Supabase
 
-Aplica las migraciones ubicadas en `supabase/migrations/` a tu proyecto de Supabase:
-
-1. `supabase/migrations/001_initial_schema.sql` — Crea las tablas `profiles`, `game_bios`, `games`, `rooms` y `room_messages`, triggers, políticas RLS y Realtime.
-2. `supabase/migrations/002_seed_curated_games.sql` — Inserta el catálogo inicial de juegos curados.
-3. `supabase/migrations/003_private_rooms.sql` — Agrega `rooms.is_private` e `idx_rooms_status_private` para salas privadas.
-4. `supabase/migrations/004_game_stats.sql` — Agrega contadores de descargas/tiempo jugado, `user_game_stats` y RPCs atómicas (`increment_game_download`, `record_play_session`).
-5. `supabase/migrations/005_leaderboards_schema.sql` — Tabla de récords con `UNIQUE(game_id, user_id)` y RLS estricto para clientes.
-6. `supabase/migrations/006_leaderboard_rpcs.sql` — RPCs atómicas (`submit_high_score`, `get_game_leaderboard`, `get_my_game_rank`).
-7. `supabase/migrations/007_seed_score_configs.sql` — Semilla inicial de `score_config` con `max_valid_score` verificado.
-8. `supabase/migrations/008_profile_rpcs.sql`..`014_seed_mslug3_viostorm_score_configs.sql` — Expresiones empíricas de RAM para 22 juegos verificados (CPS-1, CPS-2, Neo Geo, Toaplan, Konami, Irem, Data East, Technos, etc.).
-9. `supabase/migrations/015_replays_storage_and_schema.sql` — Bucket `replays` en Storage, columnas `high_scores.replay_path` y RPCs actualizadas de leaderboards.
-10. `supabase/migrations/016_match_history_and_profile_replays.sql` — Historial de partidas, seguimiento de sesiones y replays de perfil.
-11. `supabase/migrations/017_replay_verification.sql` — Esquema y RPCs de verificación headless de replays.
-12. `supabase/migrations/018_fix_max_valid_score.sql` — Ajustes en la validación de puntajes.
-13. `supabase/migrations/019_public_profiles_and_social.sql` — Sistema de perfiles públicos, enlaces sociales y restricciones de usuarios registrados.
-14. `supabase/migrations/020_user_follows.sql` — Esquema y RPCs de red de seguidores (con Realtime habilitado en `055_realtime_user_follows.sql`).
-15. `supabase/migrations/021_rankings_and_gamification_rpcs.sql` — Rankings globales, puntos y RPCs de gamificación.
-16. `supabase/migrations/022_security_and_consistency_fixes.sql` — Endurecimiento consolidado de RLS, privilegios `SECURITY DEFINER` y correcciones anti-cheat.
-17. `supabase/migrations/023_harden_replay_sha256_and_room_messages_rls.sql` — Unicidad de `SHA-256` en replays y endurecimiento RLS de `room_messages`.
-18. `supabase/migrations/024_*`..`064_supporter_prepaid_months.sql` — Ajustes de `score_config` (`uccops`, `dino`, `simpsons`, `mslug3`, `snowbros`), Google OAuth y verificación de correo, RPCs públicas de estadísticas/perfiles/replays, metadatos de Arcade Database y portadas IPFS, limpieza automática de salas con `pg_cron`, endurecimiento de seguridad/privacidad y esquema/RPCs de membresía **Supporter (`👑`)** con Flow Chile (`062`–`064`).
+El esquema SQL, migraciones (`001`–`073+`), políticas RLS, RPCs y Edge Functions de Supabase viven centralizados en el repositorio hermano [`Balddog-Database-Info`](../Balddog-Database-Info) (`Balddog-Database-Info/supabase/migrations/`). Consulta su `README.md` para enlazar y aplicar migraciones con `supabase db push --remote`.
 
 ---
 

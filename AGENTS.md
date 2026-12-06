@@ -187,14 +187,16 @@ Para integrar y certificar nuevos juegos arcade en el catálogo de bald.dog ARCA
 
 ## Protocolo Obligatorio: Migraciones de Base de Datos (Supabase)
 
-Cada vez que se **cree** o **modifique** una migración SQL en `supabase/migrations/` (ej. `025_add_avatar_seed_to_room_slots.sql`):
+Las migraciones SQL (`supabase/migrations/`), Edge Functions (`supabase/functions/`), scripts de mantenimiento de base de datos y configuración de Supabase CLI fueron centralizados en el repositorio hermano `../Balddog-Database-Info`.
+
+Cada vez que se **cree** o **modifique** una migración SQL en `../Balddog-Database-Info/supabase/migrations/` (ej. `073_fix_tetrisp2_score_config.sql`):
 
 ### 1. Regla Mandatoria
 - **Cero cuentas anónimas / visitantes:** Todos los usuarios en la plataforma deben estar registrados (`is_anonymous = false`). Prohibido reintroducir flujos de invitados o lectura pública de `public.profiles`; la web pública consume únicamente agregados vía `get_public_arcade_stats()`.
 - **NUNCA** dejar una migración solo como archivo SQL local esperando ejecución manual.
-- **SIEMPRE** ejecutar la migración inmediatamente contra la base de datos de Supabase.
+- **SIEMPRE** ejecutar la migración inmediatamente contra la base de datos de Supabase (`supabase db push --remote` o Management API desde `../Balddog-Database-Info`).
 - **SIEMPRE** verificar que los cambios (funciones, tablas, columnas, índices, triggers o filas actualizadas) hayan tomado efecto real en la base de datos antes de dar la tarea por concluida.
-- **NUNCA** hacer commit ni exponer en logs las credenciales de `local.properties` (respetar la Regla Crítica 2 de Git).
+- **NUNCA** hacer commit ni exponer en logs las credenciales de `local.properties` (y recuerda que `Balddog-Database-Info` es un repositorio **público**).
 
 ### 2. Extracción Segura de Credenciales
 Las credenciales se obtienen directamente de `local.properties` (archivo ignorado por git):
@@ -397,10 +399,10 @@ Al agregar nuevos juegos al catálogo (`public.games`), ejecuta el seeder para p
 
 Cuando el usuario solicite reiniciar, limpiar o poner en cero las estadísticas de juegos y jugadores (descargas, tiempo jugado, replays, récords, historial de partidas, salas o cola de matchmaking):
 
-1. **Skill y documentación:** Consulta `.agents/skills/reset-arcade-stats/SKILL.md` y [docs/DATABASE_MAINTENANCE.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/DATABASE_MAINTENANCE.md).
-2. **Ejecución programática (con `BypassSandbox: true`):**
+1. **Skill y documentación:** Consulta `../Balddog-Database-Info/.agents/skills/reset-arcade-stats/SKILL.md` y `../Balddog-Database-Info/docs/DATABASE_MAINTENANCE.md`.
+2. **Ejecución programática (con `BypassSandbox: true` desde `../Balddog-Database-Info`):**
    ```bash
-   python3 scripts/reset-arcade-stats.py --yes
+   python3 ../Balddog-Database-Info/scripts/reset-arcade-stats.py --yes
    ```
    *(Usa `--dry-run` si solo necesitas inspeccionar los conteos previos sin modificar datos).*
 3. **Invariante:** El script vacía el bucket `replays` en Storage, trunca las tablas de actividad (`high_scores`, `match_history`, `user_game_stats`, `matchmaking_queue`, `rooms`, `room_messages`, `room_session_snapshots`) y reinicia a `0` los contadores en `public.games` y `public.profiles`, **preservando** el catálogo de juegos y las cuentas de usuario.

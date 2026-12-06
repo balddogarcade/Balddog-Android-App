@@ -864,4 +864,38 @@ mod tests {
         assert!(!out.active);
         assert_eq!(out.triggered_score, Some(4900));
     }
+
+    #[test]
+    fn evaluates_tetrisp2_lifecycle_leaderboard() {
+        let lboard = "STA:0xH0A0FE=1::CAN:0=1::SUB:0xH0A0FE=0::VAL:A:0x 0A216*65536_M:0x 0A218";
+        let mut engine = LeaderboardEngine::new(lboard).expect("tetrisp2 lboard válido");
+
+        let mut ram = vec![0u8; 0x10000];
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, None);
+
+        // Partida activa con puntaje < 65536 (100)
+        ram[0x0A0FE] = 1;
+        ram[0x0A216..0x0A218].copy_from_slice(&0u16.to_le_bytes());
+        ram[0x0A218..0x0A21A].copy_from_slice(&100u16.to_le_bytes());
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 100);
+        assert_eq!(out.triggered_score, None);
+
+        // Puntaje >= 65536: 100100 (0x00018704) en u32_sw: 0x0001 en 0x0A216, 0x8704 en 0x0A218
+        ram[0x0A216..0x0A218].copy_from_slice(&0x0001u16.to_le_bytes());
+        ram[0x0A218..0x0A21A].copy_from_slice(&0x8704u16.to_le_bytes());
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 100100);
+        assert_eq!(out.triggered_score, None);
+
+        // Game Over: 0x0A0FE=0 -> dispara SUB con 100100
+        ram[0x0A0FE] = 0;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, Some(100100));
+    }
 }
