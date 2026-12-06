@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Updated `score_config` `rcheevos` lifecycle tests in `rust/balddog-core/src/retro/leaderboard.rs` for `darkseal`, `nrallyx`, `prehisle`, and `slammast` (matching `077_fix_next_batch_score_configs.sql`).
+
 ## [0.7.1] - 2026-12-06
 
 ### Added

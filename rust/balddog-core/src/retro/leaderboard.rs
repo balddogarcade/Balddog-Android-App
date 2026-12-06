@@ -822,10 +822,10 @@ mod tests {
             "STA:0xH00DE=1::CAN:0=1::SUB:0xH00DE=2::VAL:A:b0x 00DA*10000_M:b0x 00DC",
             "STA:0xH26E4=1::CAN:0=1::SUB:0xH26E4=0::VAL:A:0x 7058*65536_M:0x 705A",
             "STA:0xH218E0>=1::CAN:0=1::SUB:0xH218E0=0::VAL:A:b0x 21884*100000_M:b0x 21886*10", // aburner2
-            "STA:0xH0036=6_0xH0037=2::CAN:0=1::SUB:0xH0036=0::VAL:A:b0xH0033*100000_A:b0xH0034*1000_M:b0xH0035*10", // darkseal
-            "STA:0xH01B9=1_0xH0820>=1::CAN:0=1::SUB:0xH01B9=0::VAL:Q:0xH08A1>9_Q:0xH08A2<=9_M:0xH08A2*10$Q:0xH08A0>9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH08A1*100_M:0xH08A2*10$Q:0xH089F>9_Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10$Q:0xH089E>9_Q:0xH089F<=9_Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH089F*10000_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10$Q:0xH089E<=9_Q:0xH089F<=9_Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH089E*100000_A:0xH089F*10000_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10", // nrallyx
-            "STA:0xH0050=16::CAN:0=1::SUB:0xH0050!=16::VAL:A:b0x 980D*10000_M:b0x 980F", // prehisle
-            "STA:0xH8A36=5_0xHA096=2::CAN:0=1::SUB:0xH8A36=0::VAL:A:b0x 915C*10000_M:b0x 915E", // slammast
+            "STA:0xH0030>0::CAN:0=1::SUB:0xH0030=0::VAL:A:b0xH0033*100000_A:b0xH0034*1000_M:b0xH0035*10", // darkseal
+            "STA:0xH0821=2_0xH08A3=48::CAN:0=1::SUB:0xH0821=0::VAL:Q:0xH08A1>9_Q:0xH08A2<=9_M:0xH08A2*10$Q:0xH08A0>9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH08A1*100_M:0xH08A2*10$Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH089E*100000_A:0xH089F*10000_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10", // nrallyx
+            "STA:0xH0050=16::CAN:0=1::SUB:0xH0050!=16::VAL:A:b0xH0030*100000_A:b0xH0032*1000_M:b0xH0034*10", // prehisle
+            "STA:0xH8D62=17::CAN:0=1::SUB:0xH8D62=0::VAL:A:b0x 915C*10000_M:b0x 915E", // slammast
             "STA:0xH654F=16::CAN:0=1::SUB:0xH654F=0::VAL:A:b0x 7F8C*10000_M:b0x 7F8E", // wof
         ];
         for def in defs {
@@ -924,60 +924,73 @@ mod tests {
             assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(30590));
         }
 
-        // darkseal: 3-byte BCD * 10 (500 -> 0x0035 = 0x50)
+        // darkseal: 3-byte BCD * 10 (2000 -> 0x0034 = 0x02)
         {
             let mut engine = LeaderboardEngine::new(
-                "STA:0xH0036=6_0xH0037=2::CAN:0=1::SUB:0xH0036=0::VAL:A:b0xH0033*100000_A:b0xH0034*1000_M:b0xH0035*10",
+                "STA:0xH0030>0::CAN:0=1::SUB:0xH0030=0::VAL:A:b0xH0033*100000_A:b0xH0034*1000_M:b0xH0035*10",
             )
             .unwrap();
             let mut ram = vec![0u8; 0x10000];
             assert!(!engine.evaluate_frame(&ram).active);
-            ram[0x0036] = 6;
-            ram[0x0037] = 2;
-            ram[0x0035] = 0x50;
+            ram[0x0030] = 5;
+            ram[0x0035] = 0x90;
             let out = engine.evaluate_frame(&ram);
             assert!(out.active);
-            assert_eq!(out.current_score, 500);
-            ram[0x0036] = 0;
-            assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(500));
+            assert_eq!(out.current_score, 900);
+            ram[0x0030] = 10;
+            ram[0x0034] = 0x02;
+            ram[0x0035] = 0x00;
+            let out = engine.evaluate_frame(&ram);
+            assert!(out.active);
+            assert_eq!(out.current_score, 2000);
+            ram[0x0030] = 0;
+            assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(2000));
         }
 
-        // nrallyx: tilemap digits at 0x089E..0x08A2 (300 -> 0x08A0=0x40, 0x08A1=3, 0x08A2=0)
+        // nrallyx: tilemap digits at 0x089E..0x08A2 (1400 -> 0x08A0=1, 0x08A1=4, 0x08A2=0, 0x08A3=48)
         {
             let mut engine = LeaderboardEngine::new(
-                "STA:0xH01B9=1_0xH0820>=1::CAN:0=1::SUB:0xH01B9=0::VAL:Q:0xH08A1>9_Q:0xH08A2<=9_M:0xH08A2*10$Q:0xH08A0>9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH08A1*100_M:0xH08A2*10$Q:0xH089F>9_Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10$Q:0xH089E>9_Q:0xH089F<=9_Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH089F*10000_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10$Q:0xH089E<=9_Q:0xH089F<=9_Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH089E*100000_A:0xH089F*10000_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10",
+                "STA:0xH0821=2_0xH08A3=48::CAN:0=1::SUB:0xH0821=0::VAL:Q:0xH08A1>9_Q:0xH08A2<=9_M:0xH08A2*10$Q:0xH08A0>9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH08A1*100_M:0xH08A2*10$Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH089E*100000_A:0xH089F*10000_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10",
             )
             .unwrap();
             let mut ram = vec![0u8; 0x2000];
-            ram[0x089E..0x08A3].copy_from_slice(&[0x40, 0x40, 0x40, 0x40, 0x30]);
+            ram[0x089E..0x08A4].copy_from_slice(&[0x00, 0x00, 0x40, 0x40, 0x30, 0x30]);
             assert!(!engine.evaluate_frame(&ram).active);
-            ram[0x01B9] = 1;
-            ram[0x0820] = 2;
-            ram[0x08A1] = 3;
+            ram[0x0821] = 2;
+            ram[0x08A0] = 1;
+            ram[0x08A1] = 4;
             ram[0x08A2] = 0;
             let out = engine.evaluate_frame(&ram);
             assert!(out.active);
-            assert_eq!(out.current_score, 300);
-            ram[0x01B9] = 0;
-            assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(300));
+            assert_eq!(out.current_score, 1400);
+            ram[0x0821] = 0;
+            assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(1400));
         }
 
-        // prehisle, slammast, wof: bcd4_sw
+        // prehisle: spaced BCD at 0x0030, 0x0032, 0x0034 (2300 -> 0x0032=2, 0x0034=0x30)
+        {
+            let mut engine = LeaderboardEngine::new(
+                "STA:0xH0050=16::CAN:0=1::SUB:0xH0050!=16::VAL:A:b0xH0030*100000_A:b0xH0032*1000_M:b0xH0034*10",
+            )
+            .unwrap();
+            let mut ram = vec![0u8; 0x10000];
+            assert!(!engine.evaluate_frame(&ram).active);
+            ram[0x0050] = 16;
+            ram[0x0032] = 0x02;
+            ram[0x0034] = 0x30;
+            let out = engine.evaluate_frame(&ram);
+            assert!(out.active);
+            assert_eq!(out.current_score, 2300);
+            ram[0x0050] = 4;
+            assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(2300));
+        }
+
+        // slammast, wof: bcd4_sw
         for (lboard, sta_fn, sub_fn, score_off, expected) in [
             (
-                "STA:0xH0050=16::CAN:0=1::SUB:0xH0050!=16::VAL:A:b0x 980D*10000_M:b0x 980F",
-                (|r: &mut Vec<u8>| r[0x0050] = 16) as fn(&mut Vec<u8>),
-                (|r: &mut Vec<u8>| r[0x0050] = 4) as fn(&mut Vec<u8>),
-                0x980Dusize,
-                200u64,
-            ),
-            (
-                "STA:0xH8A36=5_0xHA096=2::CAN:0=1::SUB:0xH8A36=0::VAL:A:b0x 915C*10000_M:b0x 915E",
-                (|r: &mut Vec<u8>| {
-                    r[0x8A36] = 5;
-                    r[0xA096] = 2;
-                }) as fn(&mut Vec<u8>),
-                (|r: &mut Vec<u8>| r[0x8A36] = 0) as fn(&mut Vec<u8>),
+                "STA:0xH8D62=17::CAN:0=1::SUB:0xH8D62=0::VAL:A:b0x 915C*10000_M:b0x 915E",
+                (|r: &mut Vec<u8>| r[0x8D62] = 17) as fn(&mut Vec<u8>),
+                (|r: &mut Vec<u8>| r[0x8D62] = 0) as fn(&mut Vec<u8>),
                 0x915Cusize,
                 1700u64,
             ),
