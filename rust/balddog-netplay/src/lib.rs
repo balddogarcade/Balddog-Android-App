@@ -3,7 +3,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ggrs::{Config, P2PSession, PlayerType, SessionBuilder};
+use ggrs::{Config, P2PSession, PlayerType, PredictRepeatLast, SessionBuilder};
 use thiserror::Error;
 
 pub mod hybrid_socket;
@@ -37,6 +37,7 @@ pub struct ArcadeGgrsConfig;
 
 impl Config for ArcadeGgrsConfig {
     type Input = u16;
+    type InputPredictor = PredictRepeatLast;
     type State = Vec<u8>;
     type Address = SocketAddr;
 }
@@ -104,6 +105,7 @@ pub fn build_p2p_session(
 
     let mut builder = SessionBuilder::<ArcadeGgrsConfig>::new()
         .with_num_players(cfg.num_players)
+        .map_err(|e| NetplayError::Config(format!("Error configurando num_players: {e}")))?
         .with_input_delay(cfg.input_delay)
         .with_disconnect_timeout(Duration::from_secs(cfg.disconnect_timeout_secs.max(20)))
         .with_disconnect_notify_delay(Duration::from_secs(DISCONNECT_NOTIFY_DELAY_SECS));
