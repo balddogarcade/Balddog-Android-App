@@ -150,7 +150,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     // UniFFI Kotlin bindings
-    implementation("net.java.dev.jna:jna:5.15.0@aar")
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
 
     // Supabase (Auth, Postgrest, Realtime) + Ktor OkHttp
     implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
