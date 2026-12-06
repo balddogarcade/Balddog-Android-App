@@ -3,7 +3,7 @@ use std::sync::{Mutex, MutexGuard};
 use balddog_core::session::SessionControl;
 use jni::objects::{JClass, JObject};
 use jni::sys::jint;
-use jni::JNIEnv;
+use jni::EnvUnowned;
 
 use crate::clone_session_control;
 
@@ -41,14 +41,15 @@ pub(crate) fn attach_current_surface(ctrl: &SessionControl) {
 
 #[no_mangle]
 pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_attachSurface(
-    env: JNIEnv,
+    env: EnvUnowned,
     _class: JClass,
     surface: JObject,
     width: jint,
     height: jint,
 ) {
     // SAFETY: `env` y `surface` son objetos JNI válidos proporcionados por Android SurfaceHolder.
-    let win = unsafe { ndk_sys::ANativeWindow_fromSurface(env.get_raw(), surface.as_raw()) };
+    let win =
+        unsafe { ndk_sys::ANativeWindow_fromSurface(env.as_raw().cast(), surface.as_raw().cast()) };
     if win.is_null() {
         return;
     }
@@ -78,7 +79,7 @@ pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_attachSur
 
 #[no_mangle]
 pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_resizeSurface(
-    _env: JNIEnv,
+    _env: EnvUnowned,
     _class: JClass,
     width: jint,
     height: jint,
@@ -97,7 +98,7 @@ pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_resizeSur
 
 #[no_mangle]
 pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_detachSurface(
-    _env: JNIEnv,
+    _env: EnvUnowned,
     _class: JClass,
 ) {
     let mut guard = lock_surface_state();
@@ -112,7 +113,7 @@ pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_detachSur
 
 #[no_mangle]
 pub extern "system" fn Java_dog_bald_arcade_engine_NativeSurfaceBridge_setInputNative(
-    _env: JNIEnv,
+    _env: EnvUnowned,
     _class: JClass,
     port: jint,
     mask: jint,
