@@ -85,7 +85,7 @@ impl WgpuRenderer {
     pub fn new(game_aspect: f32) -> Self {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
-            ..Default::default()
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
         Self {
             instance,
@@ -130,7 +130,7 @@ impl WgpuRenderer {
         let raw_display = RawDisplayHandle::Android(AndroidDisplayHandle::new());
 
         let target = wgpu::SurfaceTargetUnsafe::RawHandle {
-            raw_display_handle: raw_display,
+            raw_display_handle: Some(raw_display),
             raw_window_handle: raw_window,
         };
 
@@ -142,17 +142,18 @@ impl WgpuRenderer {
                         power_preference: wgpu::PowerPreference::HighPerformance,
                         compatible_surface: Some(&surf),
                         force_fallback_adapter: false,
+                        apply_limit_buckets: false,
                     },
                 )) {
-                    Some(adp) => (surf, adp),
-                    None => {
+                    Ok(adp) => (surf, adp),
+                    Err(_) => {
                         drop(surf);
                         self.instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
                             backends: wgpu::Backends::GL,
-                            ..Default::default()
+                            ..wgpu::InstanceDescriptor::new_without_display_handle()
                         });
                         let gl_target = wgpu::SurfaceTargetUnsafe::RawHandle {
-                            raw_display_handle: raw_display,
+                            raw_display_handle: Some(raw_display),
                             raw_window_handle: raw_window,
                         };
                         let gl_surf = unsafe { self.instance.create_surface_unsafe(gl_target) }
@@ -164,10 +165,13 @@ impl WgpuRenderer {
                                 power_preference: wgpu::PowerPreference::HighPerformance,
                                 compatible_surface: Some(&gl_surf),
                                 force_fallback_adapter: false,
+                                apply_limit_buckets: false,
                             },
                         ))
-                        .ok_or_else(|| {
-                            CoreError::Init("No se encontró adaptador GPU Vulkan ni GL".into())
+                        .map_err(|e| {
+                            CoreError::Init(format!(
+                                "No se encontró adaptador GPU Vulkan ni GL: {e}"
+                            ))
                         })?;
                         (gl_surf, gl_adp)
                     }
@@ -176,10 +180,10 @@ impl WgpuRenderer {
             Err(_) => {
                 self.instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
                     backends: wgpu::Backends::GL,
-                    ..Default::default()
+                    ..wgpu::InstanceDescriptor::new_without_display_handle()
                 });
                 let gl_target = wgpu::SurfaceTargetUnsafe::RawHandle {
-                    raw_display_handle: raw_display,
+                    raw_display_handle: Some(raw_display),
                     raw_window_handle: raw_window,
                 };
                 let gl_surf = unsafe { self.instance.create_surface_unsafe(gl_target) }
@@ -189,25 +193,25 @@ impl WgpuRenderer {
                         power_preference: wgpu::PowerPreference::HighPerformance,
                         compatible_surface: Some(&gl_surf),
                         force_fallback_adapter: false,
+                        apply_limit_buckets: false,
                     },
                 ))
-                .ok_or_else(|| {
-                    CoreError::Init("No se encontró adaptador GPU Vulkan ni GL".into())
+                .map_err(|e| {
+                    CoreError::Init(format!("No se encontró adaptador GPU Vulkan ni GL: {e}"))
                 })?;
                 (gl_surf, gl_adp)
             }
         };
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("balddog-wgpu-device"),
-                required_features: wgpu::Features::empty(),
-                required_limits:
-                    wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
-                memory_hints: wgpu::MemoryHints::Performance,
-            },
-            None,
-        ))
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("balddog-wgpu-device"),
+            required_features: wgpu::Features::empty(),
+            required_limits:
+                wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+            experimental_features: wgpu::ExperimentalFeatures::disabled(),
+            memory_hints: wgpu::MemoryHints::Performance,
+            trace: wgpu::Trace::Off,
+        }))
         .map_err(|e| CoreError::Init(format!("Error solicitando wgpu::Device: {e}")))?;
 
         let caps = surface.get_capabilities(&adapter);
@@ -234,6 +238,7 @@ impl WgpuRenderer {
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
             width: safe_w,
             height: safe_h,
             present_mode: wgpu::PresentMode::Fifo,
@@ -282,8 +287,8 @@ impl WgpuRenderer {
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("balddog-pipeline-layout"),
-            bind_group_layouts: &[&bind_group_layout],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&bind_group_layout)],
+            immediate_size: 0,
         });
 
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -308,7 +313,7 @@ impl WgpuRenderer {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
@@ -463,14 +468,14 @@ impl WgpuRenderer {
 
         if let Some(tex) = &self.frame_texture {
             queue.write_texture(
-                wgpu::ImageCopyTexture {
+                wgpu::TexelCopyTextureInfo {
                     texture: tex,
                     mip_level: 0,
                     origin: wgpu::Origin3d::ZERO,
                     aspect: wgpu::TextureAspect::All,
                 },
                 rgba,
-                wgpu::ImageDataLayout {
+                wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(width * 4),
                     rows_per_image: Some(height),
@@ -484,14 +489,15 @@ impl WgpuRenderer {
         }
 
         let output = match surface.get_current_texture() {
-            Ok(frame) => frame,
-            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                 if let Some(cfg) = &self.config {
                     surface.configure(device, cfg);
                 }
                 return;
             }
-            Err(_) => return,
+            _ => return,
         };
 
         let view = output
@@ -506,6 +512,7 @@ impl WgpuRenderer {
                 label: Some("balddog-render-pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color {
@@ -520,6 +527,7 @@ impl WgpuRenderer {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
             if let Some(bg) = &self.bind_group {
                 pass.set_pipeline(pipeline);
@@ -529,7 +537,7 @@ impl WgpuRenderer {
         }
 
         queue.submit(std::iter::once(encoder.finish()));
-        output.present();
+        queue.present(output);
     }
 }
 
