@@ -224,6 +224,8 @@ ON CONFLICT (slug) DO UPDATE SET
 ```
 
 > [!NOTE]
+> **Título limpio (`title` vs `adb_title`):** Usa en `title` únicamente el nombre limpio del juego **sin** paréntesis de región, revisión o fecha (ej. `'Dark Seal'`, `'Warriors of Fate'`, `'Prehistoric Isle in 1930'`, nunca `'Dark Seal (World revision 3)'`). El título crudo devuelto por Arcade Database se conserva en `adb_title`.
+>
 > Las portadas principales (`cover_url`) se sirven en formato `.webp` desde el bucket público `covers` en Supabase Storage para carga rápida en el catálogo. **Importante:** la portada principal **siempre** se genera a partir del archivo `<slug>.png` curado ubicado junto al `<slug>.zip` en la carpeta del lote (escalado a **320 px de altura**, `quality=85`, `method=6`) y se sube con `python3 ../Balddog-Database-Info/scripts/upload-covers-supabase.py --dir <carpeta> --slug <slug>`. Todas las imágenes descargadas de la API de Arcade Database (`ingame`, `title`, `marquee`, `cabinet`, `flyer`, `icon`) son **únicamente complementarias** (`url_image_*`, `url_icon` en IPFS/Pinata) y **nunca** deben usarse como `cover_url`.
 
 ---
