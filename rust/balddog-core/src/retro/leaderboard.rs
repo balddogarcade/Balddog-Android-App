@@ -973,7 +973,10 @@ mod tests {
             ),
             (
                 "STA:0xH8A36=5_0xHA096=2::CAN:0=1::SUB:0xH8A36=0::VAL:A:b0x 915C*10000_M:b0x 915E",
-                (|r: &mut Vec<u8>| { r[0x8A36] = 5; r[0xA096] = 2; }) as fn(&mut Vec<u8>),
+                (|r: &mut Vec<u8>| {
+                    r[0x8A36] = 5;
+                    r[0xA096] = 2;
+                }) as fn(&mut Vec<u8>),
                 (|r: &mut Vec<u8>| r[0x8A36] = 0) as fn(&mut Vec<u8>),
                 0x915Cusize,
                 1700u64,

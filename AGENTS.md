@@ -170,8 +170,11 @@ Cuando el usuario solicite subir el APK a Pinata (o "piñata", IPFS, etc.), **SI
 Para integrar y certificar nuevos juegos arcade en el catálogo de bald.dog ARCADE (metadatos, IPFS, ingeniería inversa de RAM y leaderboards 1CC):
 - **Guía Técnica Exhaustiva:** Consulta obligatoriamente [docs/ADDING_GAMES.md](file:///media/carlos/DATA1/DEV/Balddog-Android-App/docs/ADDING_GAMES.md).
 - **Herramientas de Diagnóstico:**
-  - `rust/balddog-core/examples/ram_probe.rs` para inspeccionar `RETRO_MEMORY_SYSTEM_RAM` con `--scan [out.ppm]` y `--scan find:<score>`.
-  - Core nativo de diagnóstico para Linux: `/tmp/fbneo-linux/src/burner/libretro/fbneo_libretro.so`.
+  - `rust/balddog-core/examples/ram_probe.rs` para inspeccionar `RETRO_MEMORY_SYSTEM_RAM` con `--scan [out.ppm]`, `--scan find:<score>` y `--audit <lboard_def> <out.ppm>`.
+  - Core nativo de diagnóstico para Linux: `.cache/FBNeo/src/burner/libretro/fbneo_libretro.so` (o `/tmp/fbneo-linux/src/burner/libretro/fbneo_libretro.so`).
+- **Portadas, Metadatos y Migraciones (`../Balddog-Database-Info`):**
+  - Las portadas principales se generan desde `flyer.png` (de `adb.arcadeitalia.net`) como `.webp` portrait de 320 px de altura (`quality=85`, `method=6`) y se suben al bucket `covers` con `../Balddog-Database-Info/scripts/upload-covers-supabase.py`.
+  - Las ROMs `.zip` y las imágenes secundarias (`ingame`, `title`, `marquee`, `cabinet`, `flyer`, `icon`) se fijan en Pinata IPFS, y la migración SQL numerada se crea y aplica inmediatamente en `../Balddog-Database-Info/supabase/migrations/`.
 - **Regla de Integridad de Leaderboards y Ciclo de Vida 1CC:** **NUNCA** inventes ni asumas direcciones de memoria de puntaje o banderas `P1_ACTIVE`, ni utilices directamente candidatos de un escaneo de un solo frame (`ram_probe --scan`) sin verificar su ciclo de vida completo:
   - **Mecanismo de CoinTracker:** `CoinTracker` (`rust/balddog-core/src/session.rs`) contabiliza `RETRO_COIN_MASK` en `P1..P4` desde el frame 0 (arranque, título, selección de personaje, partida y continue), descalificando de inmediato si se cargan 2 o más créditos en cualquier momento y congelando permanentemente los puntajes tras un continue. Si el flag monitoreado por `STA`/`SUB` parpadea a `0` durante la selección de personaje, cinemáticas, animaciones de daño o transiciones de fase y coincide con un input de `START`/`COIN`, `CoinTracker` interpretará que inició una 2ª partida (`credits_used = 2`) e invalidará el ranking.
   - **Verificación obligatoria de ciclo de vida:** Todo juego nuevo o auditado debe validarse a lo largo de:
@@ -181,7 +184,11 @@ Para integrar y certificar nuevos juegos arcade en el catálogo de bald.dog ARCA
     4. Combates, golpes, ataques especiales y pérdida de vidas intermedias (`active` debe mantenerse `true` ininterrumpidamente)
     5. Game Over / Continue screen (`active` pasa a `false` disparando `SUB` exactamente al expirar la última vida).
   - **Prioridad de variables:** Preferir siempre variables de máquina o loop principal (ej. `kStep` en CPS: `0x0C` jugando, `0x10` Game Over) combinadas con el flag maestro de jugador en partida (`kInPlay`), en lugar de registros internos o animaciones del jugador.
-  - Toda expresión `rcheevos` final debe incorporarse en los tests unitarios de `rust/balddog-core/src/retro/leaderboard.rs` simulando este ciclo, y sembrarse en Supabase mediante una migración SQL numerada ejecutada y verificada de inmediato.
+  - Toda expresión `rcheevos` final debe incorporarse en los tests unitarios de `rust/balddog-core/src/retro/leaderboard.rs` simulando este ciclo, ejecutarse junto a `./gradlew testDebugUnitTest`, y sembrarse en Supabase mediante una migración SQL numerada ejecutada y verificada de inmediato.
+- **Sincronización Web Obligatoria (`../Balddog-Main-Webpage`) y Cierre Cross-Repo:**
+  - Copiar cada portada `<slug>.webp` a `../Balddog-Main-Webpage/public/images/covers/<slug>.webp` (requerido por `src/components/game-rankings.tsx`, cuyo tipo `ArcadeGameStat` no expone `cover_url`).
+  - Ejecutar `npm test && npm run build` en `../Balddog-Main-Webpage` (Next.js con `output: "export"`) verificando la generación estática de `out/games/<slug>/`.
+  - Hacer commit/push en `Balddog-Main-Webpage` (dispara `.github/workflows/deploy.yml`), `Balddog-Database-Info` y `Balddog-Android-App` (actualizando `CHANGELOG.md` en ambos; crear tag `vX.Y.Z` solo si corresponde publicar APK release).
 
 ---
 

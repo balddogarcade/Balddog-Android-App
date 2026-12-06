@@ -20,7 +20,9 @@ Esta guía documenta en profundidad y paso a paso el procedimiento técnico esta
    - [Script de Diagnóstico para Auditar ROMs](#66-script-de-diagnóstico-para-auditar-el-ciclo-de-vida-de-cualquier-rom)
 7. [Paso 5: Pruebas Unitarias del Motor Rust (`balddog-core`)](#paso-5-pruebas-unitarias-del-motor-rust-balddog-core)
 8. [Paso 6: Compilación y Verificación en la App Android](#paso-6-compilación-y-verificación-en-la-app-android)
-9. [Matriz de Solución de Problemas Comunes](#9-matriz-de-solución-de-problemas-comunes)
+9. [Paso 7: Sincronización y Despliegue en la Web (`Balddog-Main-Webpage`)](#paso-7-sincronización-y-despliegue-en-la-web-balddog-main-webpage)
+10. [Paso 8: Cierre Cross-Repo (`CHANGELOG.md`, Git y Release)](#paso-8-cierre-cross-repo-changelogmd-git-y-release)
+11. [Matriz de Solución de Problemas Comunes](#11-matriz-de-solución-de-problemas-comunes)
 
 ---
 
@@ -173,7 +175,7 @@ curl -sI "https://dweb.link/ipfs/<CID>" | head -n 5
 
 ## 5. Paso 3: Registro en Base de Datos (Supabase `public.games`)
 
-Crea un script de migración SQL en `supabase/migrations/` siguiendo la convención de numeración (ej. `013_add_new_game.sql`).
+Crea un script de migración SQL en `../Balddog-Database-Info/supabase/migrations/` siguiendo la convención de numeración (ej. `075_add_next_batch_games.sql`). Recuerda ejecutar la migración de inmediato vía Management API (ver `AGENTS.md`).
 
 ```sql
 INSERT INTO public.games (
@@ -222,7 +224,7 @@ ON CONFLICT (slug) DO UPDATE SET
 ```
 
 > [!NOTE]
-> Las portadas principales (`cover_url`) se sirven en formato `.webp` desde el bucket público `covers` en Supabase Storage para carga rápida en el catálogo. Para subir una portada nueva ejecuta `python3 scripts/upload-covers-supabase.py --dir <carpeta> --slug <slug>`. Las ROMs (`ipfs_cid`) y las imágenes secundarias de detalle (`url_image_*`, `url_icon`) permanecen en IPFS (Pinata).
+> Las portadas principales (`cover_url`) se sirven en formato `.webp` desde el bucket público `covers` en Supabase Storage para carga rápida en el catálogo. Convierte el `flyer.png` (de `adb.arcadeitalia.net`) a `.webp` portrait de **320 px de altura** (`quality=85`, `method=6`) y súbelo con `python3 ../Balddog-Database-Info/scripts/upload-covers-supabase.py --dir <carpeta> --slug <slug>`. Las ROMs (`ipfs_cid`) y las imágenes secundarias de detalle (`url_image_*`, `url_icon`) permanecen en IPFS (Pinata).
 
 ---
 
@@ -435,7 +437,37 @@ adb shell am start -n dog.bald.arcade.debug/dog.bald.arcade.MainActivity
 
 ---
 
-## 9. Matriz de Solución de Problemas Comunes
+## Paso 7: Sincronización y Despliegue en la Web (`Balddog-Main-Webpage`)
+
+El sitio público (`../Balddog-Main-Webpage`) utiliza Next.js con exportación estática (`output: "export"` en `next.config.ts`). Aunque el catálogo (`/games/`) y las fichas (`/games/<slug>/`) consultan `public.games` en Supabase, las páginas se generan en *build time*, por lo que es obligatorio actualizar y redesplegar la web:
+
+1. **Copiar portadas `.webp` locales:**
+   Copia cada `<slug>.webp` (320 px de altura) a `../Balddog-Main-Webpage/public/images/covers/<slug>.webp`.
+   *(Requerido por `src/components/game-rankings.tsx`, ya que el tipo `ArcadeGameStat` devuelto por el RPC de portada no expone `cover_url`).*
+2. **Ejecutar tests y build estático con acceso a red:**
+   ```bash
+   cd ../Balddog-Main-Webpage
+   npm test
+   npm run build
+   ```
+   Verifica que `out/games/<slug>/` se haya generado para cada juego nuevo.
+3. **Publicar en producción:**
+   Haz commit de las portadas y push a `origin/main` en `Balddog-Main-Webpage` para disparar `.github/workflows/deploy.yml` (Cloudflare Pages).
+
+---
+
+## Paso 8: Cierre Cross-Repo (`CHANGELOG.md`, Git y Release)
+
+1. **`Balddog-Database-Info`:** Registra la nueva migración en `CHANGELOG.md`, haz commit y push a `origin/main`.
+2. **`Balddog-Android-App`:**
+   - Verifica tests de Rust (`cargo test --manifest-path rust/Cargo.toml -p balddog-core`) y Android (`source scripts/env.sh && ./gradlew testDebugUnitTest`).
+   - Actualiza `CHANGELOG.md` bajo `## [Unreleased]` (o bajo `## [X.Y.Z] - YYYY-MM-DD` si vas a publicar un release).
+   - Haz commit y push a `origin/main` (y crea/pushea el tag `vX.Y.Z` únicamente cuando corresponda publicar un nuevo APK release).
+3. **Lote curado:** Una vez verificados los juegos en dispositivo físico, mueve los `.zip` desde `next_batch/` a `revisados/`.
+
+---
+
+## 11. Matriz de Solución de Problemas Comunes
 
 | Síntoma | Causa Raíz | Solución |
 |---|---|---|
