@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
+### Changed
+- Upgraded Rust dependencies and migrated breaking APIs: `wgpu` `23.0.1` → `30.0.2` (`rust/balddog-core/src/video/renderer.rs`), `ggrs` `0.10.2` → `0.13.0` (`rust/balddog-netplay/src/lib.rs`), `hmac` `0.12.1` → `0.13.0` with `sha1`/`md-5` `0.11` (`rust/balddog-netplay/src/turn/protocol.rs`), `jni` `0.21.1` → `0.22.4`, and `zstd` `0.13.6` → `0.14.5`.
+- Upgraded Android/Gradle dependencies: `gradle-wrapper` `9.9.2` → `9.9.3`, `kotlinx-serialization-json` `1.7.3` → `1.13.0`, `androidx.fragment:fragment-ktx` `1.8.5` → `1.9.1`, `net.java.dev.jna:jna` `5.15.0` → `5.19.1`, and `com.google.firebase.crashlytics` `3.0.2` → `3.0.8`.
+- Upgraded GitHub Actions (`gitleaks-action` `v3`, `sonarqube-scan-action` `8.5.1`, `codeql-action` `4.39.5`, `trivy-action` `0.36.0`).
+- Expanded `get_public_arcade_stats` `latest_replays` limit to 18 and moved Supabase DB scripts/docs to `Balddog-Database-Info`.
+
+### Fixed
+- Removed misnamed `autofix-ci/action` step in `.github/workflows/quality.yml` that failed all pull requests.
+- Replaced `curl | python3` pipe in `.github/workflows/verify-replays.yml` to resolve OpenSSF Scorecard `PinnedDependencies` alert `#54`, and documented unmaintained transitive Rust advisories in `rust/deny.toml`.
+
 ## [0.6.11] - 2026-12-01
 
 ### Fixed
