@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-06
+
+### Added
+- Added 6 new 1CC-verified arcade games (`aburner2`, `darkseal`, `nrallyx`, `prehisle`, `slammast`, `wof`) with reverse-engineered `rcheevos` leaderboard expressions and lifecycle unit tests in `rust/balddog-core/src/retro/leaderboard.rs`.
+
 ## [0.7.0] - 2026-12-06
 
 ### Changed
