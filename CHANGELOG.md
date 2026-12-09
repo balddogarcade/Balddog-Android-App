@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-08
+
+### Fixed
+- Fixed `uccops` (`Undercover Cops`) 1CC leaderboard `STA` condition in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`079_fix_uccops_score_config.sql`), replacing the unstable Video/Sprite RAM guard (`0x218DE=128`) with Work RAM active-game flag `0x14DDA=1` and valid lives/energy bounds (`0x14E3B<=10`, `0x1117E<=100`).
+
 ## [0.7.2] - 2026-12-08
 
 ### Fixed
@@ -253,7 +258,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - P2P Netplay with GGRS rollback, dual-candidate endpoint resolution, and voice chat.
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
-[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.3
 [0.6.7]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.7
 [0.6.6]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.6
 [0.6.5]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.5

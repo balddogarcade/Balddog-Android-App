@@ -288,20 +288,34 @@ mod tests {
     #[test]
     fn evaluates_uccops_lifecycle_leaderboard() {
         let mut engine = LeaderboardEngine::new(
-            "STA:0xH14E3B>0_0xH1117E>0_0xH218DE=128::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
+            "STA:0xH14E3B>0_0xH14E3B<=10_0xH1117E>0_0xH1117E<=100_0xH14DDA=1::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
         )
         .expect("uccops lboard válido");
 
         let mut ram = vec![0u8; 155688];
-        // 1. Boot / Idle: Vidas=0, Energía=0
+        // 1. Boot RAM Test: Vidas=121, Energía=127 -> bloqueado por <=10 y <=100
+        ram[0x14E3B] = 121;
+        ram[0x1117E] = 127;
+        ram[0x14DDA] = 1;
         let out = engine.evaluate_frame(&ram);
-        assert!(!out.active);
+        assert!(
+            !out.active,
+            "No debe activar durante el RAM test de arranque"
+        );
         assert_eq!(out.triggered_score, None);
 
-        // 2. Inicio de partida: 2 vidas, 100 de energía, 0x218DE=128, 4040 puntos (0x40, 0x40 en LE BCD)
+        // 2. Attract Mode Demo: Vidas=3, Energía=100, 0x14DDA=0 -> bloqueado por 0x14DDA=1
+        ram[0x14E3B] = 3;
+        ram[0x1117E] = 100;
+        ram[0x14DDA] = 0;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active, "No debe activar durante el modo demo/attract");
+        assert_eq!(out.triggered_score, None);
+
+        // 3. Inicio de partida real: 2 vidas, 100 de energía, 0x14DDA=1, 4040 puntos (0x40, 0x40 en LE BCD)
         ram[0x14E3B] = 2; // P1 Lives (MAME 0xE3E3B)
         ram[0x1117E] = 100; // P1 Energy (MAME 0xE017E)
-        ram[0x218DE] = 128;
+        ram[0x14DDA] = 1; // Work RAM active-game flag
         ram[0x14E34] = 0x40;
         ram[0x14E35] = 0x40;
         let out = engine.evaluate_frame(&ram);
@@ -309,7 +323,7 @@ mod tests {
         assert_eq!(out.current_score, 4040);
         assert_eq!(out.triggered_score, None);
 
-        // 3. Combate: sube puntaje a 12,340, energía baja a 50
+        // 4. Combate: sube puntaje a 12,340, energía baja a 50
         ram[0x14E34] = 0x40;
         ram[0x14E35] = 0x23;
         ram[0x14E36] = 0x01;
@@ -319,20 +333,20 @@ mod tests {
         assert_eq!(out.current_score, 12340);
         assert_eq!(out.triggered_score, None);
 
-        // 4. Muerte de vida 1: energía llega a 0 brevemente, pero todavía tiene 1 vida en reserva
+        // 5. Muerte de vida 1: energía llega a 0 brevemente, pero todavía tiene 1 vida en reserva
         ram[0x1117E] = 0;
         ram[0x14E3B] = 1;
         let out = engine.evaluate_frame(&ram);
         assert!(out.active, "No debe disparar SUB mientras queden vidas");
         assert_eq!(out.triggered_score, None);
 
-        // 5. Reaparece en vida 2: energía recargada a 100
+        // 6. Reaparece en vida 2: energía recargada a 100
         ram[0x1117E] = 100;
         let out = engine.evaluate_frame(&ram);
         assert!(out.active);
         assert_eq!(out.current_score, 12340);
 
-        // 6. Game Over: pierde última vida (vidas=0, energía=0)
+        // 7. Game Over: pierde última vida (vidas=0, energía=0)
         ram[0x14E3B] = 0;
         ram[0x1117E] = 0;
         let out = engine.evaluate_frame(&ram);
@@ -812,7 +826,7 @@ mod tests {
             "STA:0xH834A=1::CAN:0=1::SUB:0xH834A=0::VAL:A:b0x 834C*10000_M:b0x 834E",
             "STA:0xH040D=1::CAN:0=1::SUB:0xH040D=0::VAL:b0x 3D04",
             "STA:0xH06CF=1_0xH02D4=1::CAN:0=1::SUB:0xH06CF=0::VAL:A:b0x 07F2*10000_M:b0x 07F4",
-            "STA:0xH14E3B>0_0xH1117E>0_0xH218DE=128::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
+            "STA:0xH14E3B>0_0xH14E3B<=10_0xH1117E>0_0xH1117E<=100_0xH14DDA=1::CAN:0=1::SUB:0xH14E3B=0_0xH1117E=0::VAL:A:b0xH14E37*1000000_A:b0xH14E36*10000_A:b0xH14E35*100_M:b0xH14E34",
             "STA:0xH0026=1::CAN:0=1::SUB:0xH0026=0::VAL:A:b0xH03EC*100_M:b0xH03EB",
             "STA:0xH1050=1::CAN:0=1::SUB:0xH1050=0::VAL:A:b0xH11D4*100_M:b0xH11D5",
             "STA:0xH5B39=5::CAN:0=1::SUB:0xH5B39!=5::VAL:A:b0x 3214*10000_M:b0x 3216",
