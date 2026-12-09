@@ -157,7 +157,7 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.github.jan-tennert.supabase:realtime-kt")
-    implementation("io.ktor:ktor-client-okhttp:3.0.1")
+    implementation("io.ktor:ktor-client-okhttp:3.6.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // Almacenamiento cifrado de tokens (Android Keystore)
