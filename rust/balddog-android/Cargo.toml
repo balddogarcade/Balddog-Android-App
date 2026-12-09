@@ -17,7 +17,7 @@ path = "src/bin/uniffi-bindgen.rs"
 [dependencies]
 balddog-core = { path = "../balddog-core" }
 balddog-netplay = { path = "../balddog-netplay" }
-uniffi = { version = "0.28", features = ["cli"] }
+uniffi = { version = "0.33", features = ["cli"] }
 thiserror.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
