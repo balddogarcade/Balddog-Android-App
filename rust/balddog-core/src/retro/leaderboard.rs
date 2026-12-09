@@ -676,7 +676,7 @@ mod tests {
     #[test]
     fn evaluates_pang_lifecycle_leaderboard() {
         let mut engine = LeaderboardEngine::new(
-            "STA:0xH000A=1_0xH1B50=1::CAN:0=1::SUB:0xH000A=0::VAL:A:b0xH023C*10000000_A:b0xH023D*100000_A:b0xH023E*1000_M:b0xH023F*10",
+            "STA:0xH000A=1_0xH1B50=1::CAN:0=1::SUB:0xH000A=0::VAL:A:b0xH023D*100000_A:b0xH023E*1000_M:b0xH023F*10",
         )
         .expect("pang lboard válido");
 
@@ -685,21 +685,22 @@ mod tests {
         assert!(!out.active);
         assert_eq!(out.triggered_score, None);
 
-        // Partida activa: 0x000A=1, 0x1B50=1, puntaje = 4550 (BCD 0x00, 0x00, 0x04, 0x55 * 10)
+        // Partida activa: 0x000A=1, 0x1B50=1, 0x023C=1 (byte adyacente ajeno al score), puntaje = 39350 (BCD 0x00, 0x39, 0x35 * 10)
         ram[0x000A] = 1;
         ram[0x1B50] = 1;
-        ram[0x023E] = 0x04;
-        ram[0x023F] = 0x55;
+        ram[0x023C] = 0x01;
+        ram[0x023E] = 0x39;
+        ram[0x023F] = 0x35;
         let out = engine.evaluate_frame(&ram);
         assert!(out.active);
-        assert_eq!(out.current_score, 4550);
+        assert_eq!(out.current_score, 39350);
         assert_eq!(out.triggered_score, None);
 
-        // Game Over: 0x000A=0 -> dispara SUB con 4550
+        // Game Over: 0x000A=0 -> dispara SUB con 39350
         ram[0x000A] = 0;
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
-        assert_eq!(out.triggered_score, Some(4550));
+        assert_eq!(out.triggered_score, Some(39350));
     }
 
     #[test]

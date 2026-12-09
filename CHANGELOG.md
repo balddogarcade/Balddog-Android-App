@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-08
+
 ### Fixed
+- Fixed `pang` `rcheevos` leaderboard `VAL` expression and lifecycle test in `rust/balddog-core/src/retro/leaderboard.rs` by removing `A:b0xH023C*10000000_` (matching `079_fix_pang_score_config.sql`).
 - Updated `score_config` `rcheevos` lifecycle tests in `rust/balddog-core/src/retro/leaderboard.rs` for `darkseal`, `nrallyx`, `prehisle`, and `slammast` (matching `077_fix_next_batch_score_configs.sql`).
 
 ## [0.7.1] - 2026-12-06
