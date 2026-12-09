@@ -78,8 +78,10 @@ pub const COIN_PROBE_TOTAL_FRAMES: usize = COIN_PULSE_FRAMES + COIN_SETTLE_FRAME
 /// Rastrea créditos 1CC desde el frame 0 a nivel de bitmasks Libretro (`RETRO_COIN_MASK` y `RETRO_START_MASK`):
 /// - Cuenta toda inserción de moneda (`P1..P4`) desde el arranque, pantalla de título y selección de personaje,
 ///   descalificando de inmediato si se cargan 2 o más créditos antes o durante la partida.
-/// - No habilita la lectura de puntaje hasta que P1 pulsa START al menos una vez (`player_started == true`),
-///   evitando que valores de attract mode contaminen el historial.
+/// - No habilita la lectura de puntaje hasta que P1 pulsa START al menos una vez o el leaderboard
+///   se activa tras haber insertado al menos 1 ficha verificada (`player_started == true`),
+///   soportando así juegos arcade sin botón START (ej. Konami 4P como `tmnt`) y evitando que
+///   valores de attract mode contaminen el historial.
 /// - Una vez iniciada la 1.ª partida (`runs_started >= 1`), cualquier moneda adicional (`post_first_run_coins`)
 ///   o un continue mediante `START` tras Game Over (`runs_started > 1`) descalifica de forma permanente.
 #[derive(Debug, Clone, Default)]
@@ -104,7 +106,7 @@ impl CoinTracker {
     }
 
     pub fn observe_frame(&mut self, active: bool, inputs: &[u16; 4]) -> u8 {
-        if (inputs[0] & RETRO_START_MASK) != 0 {
+        if (inputs[0] & RETRO_START_MASK) != 0 || (active && self.total_coins >= 1) {
             self.player_started = true;
         }
 
@@ -1934,6 +1936,80 @@ mod tests {
         assert_eq!(stats.pending_submit_score.load(Ordering::Acquire), 123);
         assert_eq!(stats.best_session_score.load(Ordering::Relaxed), 123);
         assert_eq!(stats.current_score.load(Ordering::Relaxed), 123);
+    }
+
+    #[test]
+    fn coin_without_start_activates_tracking_when_leaderboard_becomes_active() {
+        use std::sync::atomic::Ordering;
+
+        let stats = super::SharedStats::default();
+        stats.ranking_eligible.store(true, Ordering::Release);
+        stats.credits_used.store(1, Ordering::Release);
+        let mut tracker = CoinTracker::new();
+
+        // 1. Attract mode con 0 fichas: aunque active=true por error, no habilita el puntaje
+        super::apply_leaderboard_frame(
+            crate::retro::leaderboard::LeaderboardFrameOutput {
+                active: true,
+                current_score: 99,
+                triggered_score: None,
+            },
+            &[0, 0, 0, 0],
+            &mut tracker,
+            &stats,
+        );
+        assert!(!tracker.has_player_started());
+        assert_eq!(stats.best_session_score.load(Ordering::Relaxed), 0);
+
+        // 2. Inserta 1 ficha verificada sin pulsar START (como en juegos Konami 4P ej. tmnt)
+        assert_eq!(tracker.record_verified_coin(), 1);
+        assert!(!tracker.has_player_started());
+
+        // 3. Inicia partida real (active=true) sin RETRO_START_MASK y suma 18 puntos
+        super::apply_leaderboard_frame(
+            crate::retro::leaderboard::LeaderboardFrameOutput {
+                active: true,
+                current_score: 18,
+                triggered_score: None,
+            },
+            &[0, 0, 0, 0],
+            &mut tracker,
+            &stats,
+        );
+        assert!(tracker.has_player_started());
+        assert_eq!(stats.credits_used.load(Ordering::Acquire), 1);
+        assert_eq!(stats.current_score.load(Ordering::Relaxed), 18);
+        assert_eq!(stats.best_session_score.load(Ordering::Relaxed), 18);
+
+        // 4. Llega a Continue: active=false y score en 0 -> publica 18 desde best_session_score
+        super::apply_leaderboard_frame(
+            crate::retro::leaderboard::LeaderboardFrameOutput {
+                active: false,
+                current_score: 0,
+                triggered_score: Some(0),
+            },
+            &[0, 0, 0, 0],
+            &mut tracker,
+            &stats,
+        );
+        assert_eq!(stats.pending_submit_score.load(Ordering::Acquire), 18);
+        assert_eq!(stats.best_session_score.load(Ordering::Relaxed), 18);
+        assert_eq!(stats.current_score.load(Ordering::Relaxed), 18);
+        assert!(stats.ranking_eligible.load(Ordering::Acquire));
+
+        // 5. Inserta 2.ª ficha en Continue -> descalifica 1CC y congela puntaje
+        super::apply_leaderboard_frame(
+            crate::retro::leaderboard::LeaderboardFrameOutput {
+                active: false,
+                current_score: 0,
+                triggered_score: None,
+            },
+            &[RETRO_COIN_MASK, 0, 0, 0],
+            &mut tracker,
+            &stats,
+        );
+        assert_eq!(stats.credits_used.load(Ordering::Acquire), 2);
+        assert!(!stats.ranking_eligible.load(Ordering::Acquire));
     }
 
     #[test]

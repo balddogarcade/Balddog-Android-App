@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-08
+
+### Fixed
+- Fixed 1CC score tracking and replay submission failing in arcade games without a `START` button (such as *Teenage Mutant Ninja Turtles* / `tmnt` and other 4-player Konami titles) by activating `CoinTracker::player_started` when the leaderboard becomes active after at least one verified coin (`active && total_coins >= 1`) in `rust/balddog-core/src/session.rs`, covered by `coin_without_start_activates_tracking_when_leaderboard_becomes_active`.
+
 ## [0.7.3] - 2026-12-08
 
 ### Fixed
