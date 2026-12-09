@@ -161,7 +161,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // Almacenamiento cifrado de tokens (Android Keystore)
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 
     // Firebase Crashlytics + NDK + Analytics
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
