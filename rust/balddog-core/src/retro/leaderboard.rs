@@ -841,7 +841,7 @@ mod tests {
             "STA:0xH0821=2_0xH08A3=48::CAN:0=1::SUB:0xH0821=0::VAL:Q:0xH08A1>9_Q:0xH08A2<=9_M:0xH08A2*10$Q:0xH08A0>9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH08A1*100_M:0xH08A2*10$Q:0xH08A0<=9_Q:0xH08A1<=9_Q:0xH08A2<=9_A:0xH089E*100000_A:0xH089F*10000_A:0xH08A0*1000_A:0xH08A1*100_M:0xH08A2*10", // nrallyx
             "STA:0xH0050=16::CAN:0=1::SUB:0xH0050!=16::VAL:A:b0xH0030*100000_A:b0xH0032*1000_M:b0xH0034*10", // prehisle
             "STA:0xH8140=1_0xH92DC>1::CAN:0=1::SUB:0xH8140=0::VAL:A:b0x 915C*10000_M:b0x 915E", // slammast
-            "STA:0xH654F=16::CAN:0=1::SUB:0xH654F=0::VAL:A:b0x 7F8C*10000_M:b0x 7F8E", // wof
+            "STA:0xH7F8B=1::CAN:0=1::SUB:0xH7F8B=0::VAL:A:b0x 7F8C*10000_M:b0x 7F8E", // wof
         ];
         for def in defs {
             LeaderboardEngine::new(def).unwrap_or_else(|e| panic!("Falló {def}: {e}"));
@@ -1013,9 +1013,9 @@ mod tests {
                 1700u64,
             ),
             (
-                "STA:0xH654F=16::CAN:0=1::SUB:0xH654F=0::VAL:A:b0x 7F8C*10000_M:b0x 7F8E",
-                (|r: &mut Vec<u8>| r[0x654F] = 16) as fn(&mut Vec<u8>),
-                (|r: &mut Vec<u8>| r[0x654F] = 0) as fn(&mut Vec<u8>),
+                "STA:0xH7F8B=1::CAN:0=1::SUB:0xH7F8B=0::VAL:A:b0x 7F8C*10000_M:b0x 7F8E",
+                (|r: &mut Vec<u8>| r[0x7F8B] = 1) as fn(&mut Vec<u8>),
+                (|r: &mut Vec<u8>| r[0x7F8B] = 0) as fn(&mut Vec<u8>),
                 0x7F8Cusize,
                 900u64,
             ),
@@ -1034,5 +1034,45 @@ mod tests {
             sub_fn(&mut ram);
             assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(expected));
         }
+    }
+
+    #[test]
+    fn evaluates_wof_lifecycle_with_high_score_and_654f_drop() {
+        let mut engine = LeaderboardEngine::new(
+            "STA:0xH7F8B=1::CAN:0=1::SUB:0xH7F8B=0::VAL:A:b0x 7F8C*10000_M:b0x 7F8E",
+        )
+        .unwrap();
+        let mut ram = vec![0u8; 0x10000];
+
+        // 1. Boot / Attract mode: 0x7F8B = 0
+        assert!(!engine.evaluate_frame(&ram).active);
+
+        // 2. Partida activa: 0x7F8B = 1, puntaje 42,900
+        ram[0x7F8B] = 1;
+        ram[0x654F] = 16;
+        ram[0x7F8C] = 0x04;
+        ram[0x7F8D] = 0x00;
+        ram[0x7F8E] = 0x00;
+        ram[0x7F8F] = 0x29;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 42_900);
+
+        // 3. 0x654F cae a 0 durante transición/oleada: el tracker sigue activo y actualiza a 88,650
+        ram[0x654F] = 0;
+        ram[0x7F8C] = 0x08;
+        ram[0x7F8D] = 0x00;
+        ram[0x7F8E] = 0x50;
+        ram[0x7F8F] = 0x86;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 88_650);
+        assert_eq!(out.triggered_score, None);
+
+        // 4. Game Over real: 0x7F8B = 0
+        ram[0x7F8B] = 0;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, Some(88_650));
     }
 }

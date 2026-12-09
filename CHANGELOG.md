@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-08
+
+### Fixed
+- Fixed `wof` (*Warriors of Fate*) 1CC leaderboard `STA`/`SUB` conditions in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`080_fix_wof_score_config.sql`), replacing the unstable state byte (`0x654F`) with the deterministic P1 active flag (`0x7F8B=1` / `0x7F8B=0`) so mid-game transitions no longer freeze the UI score prematurely.
+
 ## [0.7.4] - 2026-12-08
 
 ### Fixed
