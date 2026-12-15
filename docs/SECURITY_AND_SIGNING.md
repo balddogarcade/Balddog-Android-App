@@ -40,7 +40,7 @@ Este documento detalla la gestión del Keystore de producción, los secrets requ
 `.github/workflows/release.yml` ejecuta `actions/attest-build-provenance@v2` sobre `app-release.apk`, generando una atestación criptográfica verificable con `gh attestation verify app-release.apk --owner balddogarcade`.
 
 ### VirusTotal API v3 (Informativo)
-El workflow sube `app-release.apk` a VirusTotal y adjunta el enlace `https://www.virustotal.com/gui/file/<sha256>` en el cuerpo del Release. Este paso usa `continue-on-error: true` para no bloquear publicaciones ante falsos positivos heurísticos comunes en binarios nativos NDK/Rust.
+El workflow sube `app-release.apk` a VirusTotal (usando `POST /api/v3/files` para archivos ≤ 32 MB o solicitando primero una URL temporal vía `GET /api/v3/files/upload_url` para APKs > 32 MB) y adjunta el enlace `https://www.virustotal.com/gui/file/<sha256>` en el cuerpo del Release únicamente si la subida responde con éxito (`2xx` y `data.id`). Si el secreto `VIRUSTOTAL_API_KEY` no está configurado o la subida falla, se omite el enlace en lugar de publicar un 404. Este paso usa `continue-on-error: true` para no bloquear publicaciones ante fallos de red o falsos positivos heurísticos comunes en binarios nativos NDK/Rust.
 
 ### Auditoría Continua (`.github/workflows/security.yml` y `.github/dependabot.yml`)
 - **`cargo-audit`:** Analiza `rust/Cargo.lock` en pushes/PRs a `main` y semanalmente.

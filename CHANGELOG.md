@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-15
+
+### Fixed
+- Fixed VirusTotal release report links returning 404 in `.github/workflows/release.yml` by using VirusTotal API v3 `GET /api/v3/files/upload_url` for APKs larger than 32 MB, validating HTTP `2xx` and `.data.id` responses before emitting `vt_url`, and omitting the URL from release notes if the scan is skipped or fails.
+
 ## [0.7.7] - 2026-12-15
 
 ### Fixed
@@ -278,7 +283,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - P2P Netplay with GGRS rollback, dual-candidate endpoint resolution, and voice chat.
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
-[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.7.6...HEAD
+[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.7.8...HEAD
+[0.7.8]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.8
+[0.7.7]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.7
 [0.7.6]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.6
 [0.7.5]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.5
 [0.7.4]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.4

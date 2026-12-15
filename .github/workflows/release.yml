@@ -148,15 +148,58 @@ jobs:
           VT_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           APK_SHA256: ${{ steps.checksum.outputs.sha256 }}
         run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
           if [ -z "$VT_API_KEY" ]; then
             echo "VIRUSTOTAL_API_KEY not configured; skipping scan."
-            echo "vt_url=https://www.virustotal.com/gui/file/${APK_SHA256}" >> "$GITHUB_OUTPUT"
+            echo "vt_url=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          curl -sS -X POST "https://www.virustotal.com/api/v3/files" \
+
+          APK_SIZE="$(stat -c%s "$APK_PATH")"
+          UPLOAD_URL="https://www.virustotal.com/api/v3/files"
+
+          if [ "$APK_SIZE" -gt 32000000 ]; then
+            echo "APK size (${APK_SIZE} bytes) exceeds 32 MB; requesting large-file upload URL..."
+            URL_HTTP_CODE="$(curl -sS -w "%{http_code}" \
+              -H "x-apikey: ${VT_API_KEY}" \
+              "https://www.virustotal.com/api/v3/files/upload_url" \
+              -o /tmp/vt-upload-url.json)"
+            if [ "$URL_HTTP_CODE" -lt 200 ] || [ "$URL_HTTP_CODE" -ge 300 ]; then
+              echo "Failed to get VirusTotal upload_url (HTTP ${URL_HTTP_CODE}):"
+              cat /tmp/vt-upload-url.json
+              echo "vt_url=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            UPLOAD_URL="$(jq -r '.data // empty' /tmp/vt-upload-url.json)"
+            if [ -z "$UPLOAD_URL" ]; then
+              echo "VirusTotal upload_url missing in response:"
+              cat /tmp/vt-upload-url.json
+              echo "vt_url=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          HTTP_CODE="$(curl -sS -w "%{http_code}" -X POST "$UPLOAD_URL" \
             -H "x-apikey: ${VT_API_KEY}" \
-            -F "file=@app/build/outputs/apk/release/app-release.apk" \
-            -o /tmp/vt-response.json
+            -F "file=@${APK_PATH}" \
+            -o /tmp/vt-response.json)"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "VirusTotal upload failed (HTTP ${HTTP_CODE}):"
+            cat /tmp/vt-response.json
+            echo "vt_url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ANALYSIS_ID="$(jq -r '.data.id // empty' /tmp/vt-response.json)"
+          if [ -z "$ANALYSIS_ID" ]; then
+            echo "VirusTotal response missing analysis ID:"
+            cat /tmp/vt-response.json
+            echo "vt_url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "VirusTotal upload succeeded (analysis ID: ${ANALYSIS_ID})."
           echo "vt_url=https://www.virustotal.com/gui/file/${APK_SHA256}" >> "$GITHUB_OUTPUT"
 
       - name: Extract release notes from CHANGELOG.md
@@ -184,7 +227,10 @@ jobs:
           print("\n---")
           print("### Verificación de Integridad y Seguridad")
           print(f"- **SHA-256 (`app-release.apk`):** `{sha256}`")
-          print(f"- **VirusTotal Report:** {vt_url}")
+          if vt_url:
+              print(f"- **VirusTotal Report:** {vt_url}")
+          else:
+              print("- **VirusTotal Report:** No disponible (escaneo omitido o con error en CI)")
           print("- **Build Provenance (SLSA):** Atestación verificable en la pestaña *Attestations* del repositorio.")
           PY
 
