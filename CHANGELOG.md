@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-15
+
+### Fixed
+- Fixed `darkseal` (*Dark Seal*) 1CC leaderboard `STA`/`SUB` conditions in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`082_fix_darkseal_score_config.sql`), replacing `0x001B=1` (which is the selected character ID — `0` for Knight — causing Knight runs to remain at score `0`) with the real game state byte `0x0000=128` (`0x80` active gameplay for any character) for `STA` and `O:0xH0000=136_O:0xH0000=0_0xH0000=192` (`0x88` Continue/Game Over, `0x00` Title, `0xC0` Attract Demo) for `SUB`.
+
 ## [0.7.6] - 2026-12-14
 
 ### Fixed

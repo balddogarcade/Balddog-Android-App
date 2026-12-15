@@ -939,15 +939,17 @@ mod tests {
             assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(30590));
         }
 
-        // darkseal: word-swapped BCD (0x0033=100k, 0x0032=1k, 0x0035=10), 0x001B=1 active
+        // darkseal: word-swapped BCD (0x0033=100k, 0x0032=1k, 0x0035=10), 0x0000=0x80 (128) active
         {
             let mut engine = LeaderboardEngine::new(
-                "STA:0xH001B=1::CAN:0=1::SUB:0xH001B=0::VAL:A:b0xH0033*100000_A:b0xH0032*1000_M:b0xH0035*10",
+                "STA:0xH0000=128::CAN:0=1::SUB:O:0xH0000=136_O:0xH0000=0_0xH0000=192::VAL:A:b0xH0033*100000_A:b0xH0032*1000_M:b0xH0035*10",
             )
             .unwrap();
             let mut ram = vec![0u8; 0x10000];
             assert!(!engine.evaluate_frame(&ram).active);
-            ram[0x001B] = 1;
+            ram[0x0000] = 0x20; // character select
+            assert!(!engine.evaluate_frame(&ram).active);
+            ram[0x0000] = 0x80; // active gameplay (any character, e.g. 0x001B=0 Knight)
             ram[0x0035] = 0x90;
             let out = engine.evaluate_frame(&ram);
             assert!(out.active);
@@ -958,7 +960,7 @@ mod tests {
             let out = engine.evaluate_frame(&ram);
             assert!(out.active);
             assert_eq!(out.current_score, 2_514_890);
-            ram[0x001B] = 0;
+            ram[0x0000] = 0x88; // Game Over
             assert_eq!(engine.evaluate_frame(&ram).triggered_score, Some(2_514_890));
         }
 
