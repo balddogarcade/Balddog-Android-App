@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-14
+
+### Fixed
+- Fixed `mslug` (*Metal Slug: Super Vehicle-001*) 1CC leaderboard `STA`/`SUB` conditions in `rust/balddog-core/src/retro/leaderboard.rs` and Supabase (`081_fix_mslug_score_config.sql`), replacing the scene substate byte (`0x6F9D=8` / `0x6F9D!=8`, which dropped during `MISSION COMPLETE` / bonus tally and froze the UI score prematurely) with Neo Geo `BIOS_USER_MODE` (`0xFDAE=2`) + P1 active flag (`0x8155=1`) for `STA` and `0xFDAE!=2` for `SUB`.
+
 ## [0.7.5] - 2026-12-08
 
 ### Fixed
@@ -268,7 +273,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - P2P Netplay with GGRS rollback, dual-candidate endpoint resolution, and voice chat.
 - 1CC leaderboards, replay recording/playback, and Firebase Crashlytics NDK diagnostics.
 
-[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/balddogarcade/Balddog-Android-App/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.6
+[0.7.5]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.5
+[0.7.4]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.4
 [0.7.3]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.7.3
 [0.6.7]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.7
 [0.6.6]: https://github.com/balddogarcade/Balddog-Android-App/releases/tag/v0.6.6

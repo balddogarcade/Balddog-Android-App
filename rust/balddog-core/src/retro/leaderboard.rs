@@ -817,7 +817,7 @@ mod tests {
             "STA:0xH8F22=1::CAN:0=1::SUB:0xH8F22=0::VAL:A:b0x 12C2*10000_M:b0x 12C4",
             "STA:0xH5AE1=1::CAN:0=1::SUB:0xH5AE1=0::VAL:A:b0x 5BAA*10000_M:b0x 5BAC",
             "STA:0xH8753=255_0xH86C8=1::CAN:0=1::SUB:0xH86C8=0::VAL:A:b0x 8748*10000_M:b0x 874A",
-            "STA:0xH6F9D=8::CAN:0=1::SUB:0xH6F9D!=8::VAL:A:b0x 81B6*10000_M:b0x 81B8",
+            "STA:0xHFDAE=2_0xH8155=1::CAN:0=1::SUB:0xHFDAE!=2::VAL:A:b0x 81B6*10000_M:b0x 81B8",
             "STA:0xH0036=1::CAN:0=1::SUB:0xH0036=0::VAL:A:b0xH0D70*1000000_A:b0xH0D71*10000_A:b0xH0D72*100_M:b0xH0D73",
             "STA:0xH004C=1::CAN:0=1::SUB:0xH004C=0::VAL:A:b0x 0206*10000_M:b0x 0208",
             "STA:0xH0C87=1::CAN:0=1::SUB:0xH0C87=0::VAL:A:b0x 2000*10000_M:b0x 2002",
@@ -1074,5 +1074,53 @@ mod tests {
         let out = engine.evaluate_frame(&ram);
         assert!(!out.active);
         assert_eq!(out.triggered_score, Some(88_650));
+    }
+
+    #[test]
+    fn evaluates_mslug_lifecycle_with_mission_complete_and_game_over() {
+        let mut engine = LeaderboardEngine::new(
+            "STA:0xHFDAE=2_0xH8155=1::CAN:0=1::SUB:0xHFDAE!=2::VAL:A:b0x 81B6*10000_M:b0x 81B8",
+        )
+        .unwrap();
+        let mut ram = vec![0u8; 0x10000];
+
+        // 1. Boot / POST (0x55 en RAM) -> no debe activar
+        ram[0xFDAE] = 0x55;
+        ram[0x8155] = 0x55;
+        assert!(!engine.evaluate_frame(&ram).active);
+
+        // 2. Attract / Demo mode: 0x8155=1 pero BIOS_USER_MODE (0xFDAE)=1 -> no debe activar
+        ram[0xFDAE] = 1;
+        ram[0x8155] = 1;
+        assert!(!engine.evaluate_frame(&ram).active);
+
+        // 3. Partida activa: 0xFDAE=2 y 0x8155=1, puntaje 31,210 (0x0003 en 0x81B6, 0x1210 en 0x81B8)
+        ram[0xFDAE] = 2;
+        ram[0x6F9D] = 8;
+        ram[0x81B6] = 0x03;
+        ram[0x81B7] = 0x00;
+        ram[0x81B8] = 0x10;
+        ram[0x81B9] = 0x12;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 31_210);
+        assert_eq!(out.triggered_score, None);
+
+        // 4. MISSION 1 COMPLETE: 0x6F9D cae a 0 mientras suman +27,000 de bonus -> 58,210 (sigue activo)
+        ram[0x6F9D] = 0;
+        ram[0x81B6] = 0x05;
+        ram[0x81B7] = 0x00;
+        ram[0x81B8] = 0x10;
+        ram[0x81B9] = 0x82;
+        let out = engine.evaluate_frame(&ram);
+        assert!(out.active);
+        assert_eq!(out.current_score, 58_210);
+        assert_eq!(out.triggered_score, None);
+
+        // 5. Game Over: 0xFDAE cae a 1 antes de que 0x8155=0 borre el puntaje -> dispara SUB con 58,210
+        ram[0xFDAE] = 1;
+        let out = engine.evaluate_frame(&ram);
+        assert!(!out.active);
+        assert_eq!(out.triggered_score, Some(58_210));
     }
 }
